@@ -23,7 +23,7 @@ export default function MenuBar({ onLogout }) {
   ];
 
   const handleLogout = async () => {
-     await logout();
+    await logout();
   };
   return (
     <div className="absolute right-0 top-12 w-64 bg-white border border-gray-200 rounded-xl shadow-lg overflow-hidden md:hidden">

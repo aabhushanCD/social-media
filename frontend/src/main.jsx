@@ -7,13 +7,16 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import { NotificationProvider } from "./features/notification/NotificationStore";
 import { AuthContextProvider } from "./features/auth/authContext";
+import { CallProvider } from "./features/call/CallProvider";
 
 createRoot(document.getElementById("root")).render(
   <AuthContextProvider>
     <NotificationProvider>
-      <App />
-      <Toaster richColors closeButton duration={2000}></Toaster>
-      <SpeedInsights />
+      <CallProvider>
+        <App />
+        <Toaster richColors closeButton duration={2000}></Toaster>
+        <SpeedInsights />
+      </CallProvider>
     </NotificationProvider>
   </AuthContextProvider>,
 );

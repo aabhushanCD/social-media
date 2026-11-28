@@ -1,14 +1,14 @@
-import React from 'react'
-import AllFriendCart from './components/AllFriendCart';
+import React from "react";
 
-const AllFriendSection = ({allUsers}) => {
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-6">
-      {allUsers?.data?.map((user) => (
-        <AllFriendCart user={user} />
-      ))}
-    </div>
-  );
-}
+import AllFriendCart from "./components/AllFriendCart";
+import FriendGrid from "./components/FriendGrid";
 
-export default AllFriendSection
+const AllFriendSection = ({ allUsers }) => (
+  <FriendGrid>
+    {allUsers?.data?.map((user) => (
+      <AllFriendCart key={user._id} user={user} />
+    ))}
+  </FriendGrid>
+);
+
+export default AllFriendSection;

@@ -1,11 +1,10 @@
-import AudioVideo from "@/components/Audio_Video";
-
 import { useNotify } from "@/features/notification/NotificationStore";
 
 import { Phone, Video, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/features/auth/authContext";
+import { useCall } from "@/features/call/CallProvider";
 import { getMessage } from "./message.service";
 import ChatChats from "./components/ChatChats";
 import ChatInputs from "./components/ChatInputs";
@@ -14,13 +13,13 @@ import ChatHead from "./components/ChatHead";
 
 const ChatBox = ({ user, setMiniChat }) => {
   const { currentUser } = useAuth();
+  const { startCall, call } = useCall();
   const socket = useNotify();
   const [messages, setMessages] = useState([]);
   const textInputRef = useRef();
   const mediaInputRef = useRef();
   const chatContainerRef = useRef();
   const [preview, setPreview] = useState(null);
-  const [videoCall, setVideoCall] = useState(false);
 
   // Fetch messages
   useEffect(() => {
@@ -67,13 +66,25 @@ const ChatBox = ({ user, setMiniChat }) => {
       {/* Header */}
       <div className="flex justify-between items-center p-3 border-b  bg-blue-500  text-white">
         <ChatHead user={user} />
-        <div className="flex gap-3">
-          <Phone size={18} className="cursor-pointer" />
-          <Video
-            size={18}
-            className="cursor-pointer"
-            onClick={() => setVideoCall((prev) => !prev)}
-          />
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            aria-label={`Start audio call with ${user.name || "this user"}`}
+            className="rounded-full p-1 transition-colors hover:bg-white/15 disabled:opacity-50"
+            disabled={Boolean(call)}
+            onClick={() => startCall({ user, type: "audio" })}
+          >
+            <Phone size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label={`Start video call with ${user.name || "this user"}`}
+            className="rounded-full p-1 transition-colors hover:bg-white/15 disabled:opacity-50"
+            disabled={Boolean(call)}
+            onClick={() => startCall({ user, type: "video" })}
+          >
+            <Video size={18} />
+          </button>
           <X
             size={18}
             className="cursor-pointer"
@@ -129,12 +140,6 @@ const ChatBox = ({ user, setMiniChat }) => {
         chatContainerRef={chatContainerRef}
         user={user}
       />
-      {/* Video call (no gray background) */}
-      {videoCall && (
-        <div className="absolute inset-0 z-50 bg-white">
-          <AudioVideo remoteUserId={user._id} setVideoCall={setVideoCall} />
-        </div>
-      )}
     </div>
   );
 };

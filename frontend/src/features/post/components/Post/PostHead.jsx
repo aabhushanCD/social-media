@@ -40,7 +40,7 @@ const PostHead = ({ currentUser, post, handlePostDelete }) => {
             className="w-10 h-10 rounded-full object-cover border-2 border-gray-100 flex-shrink-0"
           />
         ) : (
-          <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-violet-500 to-purple-600 text-white font-semibold text-sm flex-shrink-0">
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gray-200 text-sm font-semibold text-gray-600">
             {post.creatorId?.name?.charAt(0) || currentUser.name.charAt(0)}
           </div>
         )}

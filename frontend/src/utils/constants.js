@@ -22,9 +22,7 @@ export const timeAgo = (dateString) => {
   if (diffInSeconds < 60) return "Just now";
   const diffInMinutes = Math.floor(diffInSeconds / 60);
   if (diffInMinutes < 60)
-    return diffInMinutes === 1
-      ? "1 min ago"
-      : `${diffInMinutes} min ago`;
+    return diffInMinutes === 1 ? "1 min ago" : `${diffInMinutes} min ago`;
 
   const diffInHours = Math.floor(diffInMinutes / 60);
   if (diffInHours < 24)

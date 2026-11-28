@@ -1,7 +1,20 @@
 import React from "react";
 import { toast } from "sonner";
-import { getAllFriends, getAllRequest } from "../friend.service";
 import { UserCheck, UserPlus, Users } from "lucide-react";
+
+import { getAllFriends, getAllRequest } from "../friend.service";
+
+const tabClass = (active) =>
+  `flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium transition-colors sm:flex-row sm:gap-2 sm:text-sm ${
+    active
+      ? "bg-blue-50 text-blue-700"
+      : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+  }`;
+
+const countClass = (active) =>
+  `rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+    active ? "bg-white text-blue-700" : "bg-gray-100 text-gray-600"
+  }`;
 
 const FriendTabs = ({
   allUsers,
@@ -12,6 +25,7 @@ const FriendTabs = ({
 }) => {
   const handleAllFriends = async () => {
     if (allUsers.title === "All Friends") return;
+
     try {
       const res = await getAllFriends();
       if (res.status === 200) {
@@ -19,9 +33,6 @@ const FriendTabs = ({
         setActiveTab("all");
       }
     } catch (error) {
-      console.error(
-        error?.response?.data?.message || "Problem in getting All friend",
-      );
       toast.error(
         error?.response?.data?.message || "Problem in getting All friend",
       );
@@ -30,6 +41,7 @@ const FriendTabs = ({
 
   const handleFriendRequest = async () => {
     if (allUsers.title === "Friend Request") return;
+
     try {
       const res = await getAllRequest();
       if (res.status === 200) {
@@ -40,59 +52,51 @@ const FriendTabs = ({
         setActiveTab("requests");
       }
     } catch (error) {
-      console.error(
-        error?.response?.data?.message || "problem in getting friend request",
-      );
       toast.error(
-        error?.response?.data?.message || "problem in getting friend request",
+        error?.response?.data?.message || "Problem in getting friend request",
       );
     }
   };
 
   return (
-    <div className="    bg-white rounded-xl shadow-sm border border-gray-200 p-2 mb-8 inline-flex md:space-x-2">
+    <div
+      role="group"
+      aria-label="Friend sections"
+      className="mb-6 grid w-full grid-cols-3 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-sm"
+    >
       <button
+        type="button"
+        aria-pressed={activeTab === "add"}
         onClick={fetchUser}
-        className={`px-6 py-3 rounded-lg font-semibold transition-all flex items-center space-x-2 ${
-          activeTab === "add"
-            ? "bg-blue-600 text-white shadow-md"
-            : "text-gray-600 hover:bg-gray-100"
-        }`}
+        className={tabClass(activeTab === "add")}
       >
-        <UserPlus className="w-5 h-5" />
-        <span>Add Friends</span>
+        <UserPlus size={18} />
+        <span className="truncate">Add friends</span>
       </button>
+
       <button
+        type="button"
+        aria-pressed={activeTab === "all"}
         onClick={handleAllFriends}
-        className={`px-6 py-3 rounded-lg font-semibold transition-all flex items-center md:space-x-2 ${
-          activeTab === "all"
-            ? "bg-blue-600 text-white shadow-md"
-            : "text-gray-600 hover:bg-gray-100"
-        }`}
+        className={tabClass(activeTab === "all")}
       >
-        <Users className="w-5 h-5" />
-        <span>All Friends</span>
+        <Users size={18} />
+        <span className="truncate">All friends</span>
         {activeTab === "all" && (
-          <span className="bg-white text-blue-600 md:text-xs font-bold px-2 py-1 rounded-full">
-            {allUsers.data.length}
-          </span>
+          <span className={countClass(true)}>{allUsers.data.length}</span>
         )}
       </button>
 
       <button
+        type="button"
+        aria-pressed={activeTab === "requests"}
         onClick={handleFriendRequest}
-        className={`px-6 py-3 rounded-lg font-semibold transition-all flex items-center space-x-2 ${
-          activeTab === "requests"
-            ? "bg-blue-600 text-white shadow-md"
-            : "text-gray-600 hover:bg-gray-100"
-        }`}
+        className={tabClass(activeTab === "requests")}
       >
-        <UserCheck className="w-5 h-5" />
-        <span>Requests</span>
+        <UserCheck size={18} />
+        <span className="truncate">Requests</span>
         {activeTab === "requests" && allUsers.data.length > 0 && (
-          <span className="bg-red-500 text-white md:text-xs font-bold px-2 py-1 rounded-full">
-            {allUsers.data.length}
-          </span>
+          <span className={countClass(true)}>{allUsers.data.length}</span>
         )}
       </button>
     </div>

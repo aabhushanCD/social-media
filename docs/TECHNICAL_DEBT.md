@@ -1,0 +1,128 @@
+# Technical Debt Register
+
+> Evidence-based. "Confirmed" means the issue is visible in source. "Potential" means it depends on deployment/scale and was not verifiable from the repository.
+> Severity: **Critical** (exploitable/data loss), **High** (major breakage/security), **Medium** (quality/scale), **Low** (cleanup).
+
+## 1. Security Debt
+
+| ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
+|---|---|---|---|---|---|---|---|
+| TD-SEC-01 | Critical | **Resolved:** Socket.IO no longer trusts client-supplied `userId` | `Backend/socketIo.ts` now verifies the `accessToken` cookie/JWT and joins the verified room; call events are participant-scoped | Previously allowed impersonation, message/notification access, and call-signal injection | Keep cookie auth covered by socket tests; do not reintroduce client IDs | M | P0-02 (done) |
+| TD-SEC-02 | High | Password reset is not deliverable and is enumerable | `auth.mailer.ts` creates an Ethereal test account per request; `auth.service.ts` returns "Provide a valid Mail" for unknown emails | Users cannot recover accounts; attackers can enumerate registered emails; tokens are reusable for 15 minutes | Configure real SMTP; generic responses; single-use token storage; rate limit; invalidate on password change | M | P0-04 |
+| TD-SEC-03 | Critical | No upload validation | `middleware/multer.ts` uses disk storage and original extension; no `limits`, `fileFilter`, or MIME check | Arbitrary file upload/DoS, storage abuse, invalid media types reaching the Post enum, orphaned Cloudinary assets | MIME/size allowlists, temp cleanup on failure, normalize media type, delete replaced assets | M | P0-03 |
+| TD-SEC-04 | High | No rate limiting, security headers, or CSRF strategy | `index.ts` has only cors/cookie/json/urlencoded/text; no helmet/limiter/csrf | Brute force, spam, abuse of uploads/messages, clickjacking/MIME sniffing; cookie auth with `SameSite=None` in production | Add rate limiting per route class, helmet, body limits, and a CSRF decision | S/M | P0-04, P0-09 |
+| TD-SEC-05 | High | JWTs cannot be revoked; no refresh flow | 1-day JWT in cookie; logout clears the cookie only | Stolen tokens remain valid; no session management | Token version or session store; rotating refresh tokens; invalidate on password change | M | P0-04 |
+| TD-SEC-06 | Medium | PII over-exposure | `friend.repository.ts` populates `name email imageUrl`; `getAllUsers` exposes email for every addable user; profile posts expose creator name/image only | Email harvesting and privacy violations | Return only fields the UI needs; add privacy policy; paginate/search users | M | P0-08 |
+| TD-SEC-07 | Medium | Regex injection in user search | `user.repository.ts`: `name: { $regex: text, $options: "i" }` with raw input | Invalid patterns cause 500s; crafted patterns can cause CPU exhaustion | Escape regex or use text/Atlas search; add limits | S | P1-08 |
+| TD-SEC-08 | Medium | Inconsistent authorization on reads and messaging | `GET /post/getSinglePost/:postId` has no auth; messages allow any authenticated sender/receiver pair | Private content exposure; harassment/spam | Define and enforce access policy for single posts and messaging | M | P0-08 |
+| TD-SEC-09 | Medium | User media committed to git | `git ls-files` includes files under `Backend/public/uploads/` | Privacy exposure, repo bloat, accidental redistribution | Remove from tracking (and history with approval); add to `.gitignore` | S/L | P0-07 |
+| TD-SEC-10 | Medium | No request size limits beyond Express defaults; no content max length | `express.json` default 100kb; post/comment/message text unbounded | Storage abuse and oversized payloads | Add schema-level max lengths and explicit body limits | S | P0-04, P1-01 |
+| TD-SEC-11 | Medium | Email/account enumeration on register and login | Distinct "User already exists" / "user not found" / "Try Again!" messages | Account discovery | Generic messages and consistent status codes | S | P0-04 |
+| TD-SEC-12 | Low | CORS allowlist contains an origin without a scheme | `constant.ts` includes `"192.168.254.3:5173"` | Confusing config; may silently fail or be unnecessary | Remove or add a scheme; document LAN usage | S | P0-01 |
+
+## 2. Data and Database Debt
+
+| ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
+|---|---|---|---|---|---|---|---|
+| TD-DB-01 | High | Hot-path indexes missing | Only `User.email`, `Friend.userId`, `Post.content` text | Slow feed/profile/comments/notifications/messages as data grows | Add documented compound indexes | S/M | P1-02 |
+| TD-DB-02 | High | Unbounded embedded arrays | `Post.likes`, `Post.comments`, `Comment.likes`, all `Friend` arrays | 16 MB document limit, write amplification, expensive reads | Move relationships to separate collections or cap/paginate | L | P1-02/P2 |
+| TD-DB-03 | High | Skip pagination + `countDocuments` per feed page | `post.service.ts` `getFeed` | Degrades linearly; inconsistent pages under writes | Cursor pagination, denormalized counters | M | P1-03 |
+| TD-DB-04 | Medium | Duplicate comment source of truth | `Comment.postId` and `Post.comments[]` | Inconsistency on partial failure; extra writes | Choose one source; migrate the other | M | P1-01/P1-03 |
+| TD-DB-05 | Medium | No migrations or seed scripts | No `migrations/`, no test fixtures | Risky schema changes; non-reproducible environments | Adopt forward-only migrations + seed script | M | P1-02 |
+| TD-DB-06 | Medium | Persisted typo `meidaIndex` | `user.model.ts`, `user.repository.ts`, `user.mapper.ts`, `highlight.service.ts` | Confusing API/data; risky rename later | Dual-read/write migration, then rename | S | P1-14 |
+| TD-DB-07 | Medium | Weak referential integrity/cascades | No user deletion; highlights dangle after post delete; comment media orphaned; messages have no cleanup | Orphaned refs/assets and privacy leaks | Define lifecycle rules and implement cascades/queues | M | P1-06, P2 |
+| TD-DB-08 | Low | `Friend` has no timestamps | `friend.model.ts` | Cannot show friendship age or audit changes | Add timestamps (with migration consideration) | S | P1-04 |
+| TD-DB-09 | Low | Message media stores only a URL | `message.model.ts` `media: String` | Impossible to delete/transform assets | Store publicId/type | S | P1-12/P2 |
+| TD-DB-10 | Low | No TTL/retention policy | Notifications/messages live forever | Storage growth; privacy retention | Add TTL for transient data per product policy | S | P2 |
+
+## 3. Backend Architecture and Code Quality
+
+| ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
+|---|---|---|---|---|---|---|---|
+| TD-BE-01 | High | Inconsistent API envelopes/status codes | Controllers return varied shapes; create returns 200; middleware errors differ | Frontend branching, fragile consumers | Define one contract; migrate incrementally | M | P1-01 |
+| TD-BE-02 | Medium | Duplicate routes and search logic | Profile/highlight mounted twice; `/auth/search` vs `/search/users`; two post-search endpoints | Ambiguous API surface, duplicated maintenance | Choose canonical routes; alias deprecated ones | S | P1-01 |
+| TD-BE-03 | Medium | No schema validation layer | Manual checks scattered in services; `express.json({strict:false})` | Missing/edge-case input reaches DB; inconsistent 400s | Add Zod/Valibot schemas per endpoint | L | P1-01 |
+| TD-BE-04 | Medium | Services return raw Mongoose documents | e.g. `getFeed`, `findById` results returned directly | Accidental field leakage; unstable contracts | Explicit DTO mappers for every response | M | P1-01 |
+| TD-BE-05 | Medium | Duplicate `assertObjectId` | `shared/validation/object-id.ts` and `friend.validation.ts` | Divergent behavior | Delete the duplicate; import shared | S | P1-01 |
+| TD-BE-06 | Medium | Auth repository duplicates user queries | `auth.repository.ts` reimplements findByEmail/findById/updatePassword already in `user.repository.ts` | Two sources of truth | Consolidate on one user repository | S | P1-11 |
+| TD-BE-07 | Medium | In-process event bus is not durable/multi-instance | `shared/events/event-bus.ts` | Lost notifications on crash; split behavior on scale-out | Add a queue or Redis pub/sub when scaling | L | P3-05 |
+| TD-BE-08 | Medium | No structured logging/observability | `console.log`/`console.error` only | Slow diagnosis; no correlation | Request IDs, structured logs, health endpoint | M | P1-13 |
+| TD-BE-09 | Low | Comment create/delete are not transactional | Separate comment insert/push and delete/pull | Inconsistent references on failure | Use transactions or derive counts | S | P1-01 |
+| TD-BE-10 | Low | Cloudinary delete errors are swallowed | `util/cloudinary.ts` catches and logs | Silent orphaned assets | Return/report failures; retry queue | S | P0-03 |
+| TD-BE-11 | Low | Unused/duplicate modules and types | `friend.validation.ts`, unused JWT/media types, `blockedFriend`, `replies` | Noise and false expectations | Remove or implement | S | P1-01 |
+
+## 4. Frontend Debt
+
+| ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
+|---|---|---|---|---|---|---|---|
+| TD-FE-01 | High | Notification popup crashes on live events | `Notification.jsx`: `setNotificationData(true)` then spreads `prev`; missing `setNewMessageNotification` prop | Users lose realtime notifications / component error | Array-only functional updates; lift subscription; pass setters | S | P0-05 |
+| TD-FE-02 | High | Post edit is broken | `PostHead.jsx` omits `setEditing`; `ToggleMenu` calls it | Runtime error on a visible menu item | Add handler/modal/service or remove item | S | P0-06 |
+| TD-FE-03 | High | Audio/video calling was nonfunctional | Event mismatch, no call identity/state, peer lifecycle broken, no TURN | Broken advertised feature | Core replaced with CallProvider + backend call module; TURN deployment and automated tests remain | L | P1-12 (core done) |
+| TD-CALL-01 | High | No TURN deployment/validation | Only configurable STUN/TURN env exists; no TURN server is provisioned | Calls fail on restrictive NAT/firewalls | Provision TURN, test relay-only, use short-lived credentials | M | C-05 |
+| TD-CALL-02 | High | No automated calling tests | No unit/socket/E2E coverage for calls | Signaling/media regressions unverified | Add Vitest/socket tests + Playwright fake-media E2E | L | C-13 |
+| TD-CALL-03 | Medium | In-memory call registry | `call.registry.ts` is process-local | Multi-instance backend splits active calls | Redis/shared registry + Socket.IO Redis adapter | L | C-15 |
+| TD-FE-04 | Medium | Comment count updates target the wrong field | `PostContainer.jsx` writes `commentCount`; UI reads `post.comments.length` | Counts never update optimistically | Use one canonical count | S | P1-09 |
+| TD-FE-05 | Medium | Comment input can get stuck loading | `CommentInput.jsx` sets loading before an early empty-comment return | Button remains a spinner | Reset loading on all paths | S | P0-06 |
+| TD-FE-06 | Medium | Settings UI is nonfunctional | Placeholder pages; inert form fields | Misleading product surface | Implement persistence or hide pages | M | P1-10 |
+| TD-FE-07 | Medium | Dead links/routes | `/timeline`, `/account`, `/search`, `/post/:id` | 404/redirect confusion; broken sharing | Centralize route config; add or remove routes | S | P2-06 |
+| TD-FE-08 | Medium | No error boundary; weak loading/error states | App shell renders directly | White-screen crashes; silent failures | Add boundary + consistent states | M | P1-13 |
+| TD-FE-09 | Medium | Accessibility gaps | Icon-only buttons, clickable divs, missing labels/alt | Not usable with keyboard/screen readers | Semantic controls, labels, focus states | M | P1-13 |
+| TD-FE-10 | Medium | Server state duplicated across local hooks | Feed/post/chat/friend state split across components | Stale data, inconsistent counts, race conditions | Adopt a single query/cache strategy | M | P1-11 |
+| TD-FE-11 | Low | Dead/duplicate code | `socket.jsx`, two skeletons, `getAllFriend`, unused tab icons | Confusion and bundle noise | Remove after confirming no consumers | S | P1-11 |
+| TD-FE-12 | Low | Hard-coded production URL | `utils/constants.js` | Environment coupling; cannot stage | Use Vite env vars with documented defaults | S | P0-01 |
+| TD-FE-13 | Low | UI exposes unauthorized actions | Edit/delete menus shown to non-owners | Failed requests and confusing UX | Pass ownership flags or hide actions | S | P1-09 |
+| TD-FE-14 | Low | Branding inconsistency | Gen-Z / Hell'O / Smart Learn; missing favicon/preview assets | Unprofessional presentation | Choose brand, fix metadata/assets | S | P2-06 |
+
+## 5. Testing, CI, and Operations Debt
+
+| ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
+|---|---|---|---|---|---|---|---|
+| TD-OPS-01 | High | Automated test coverage is partial | 11 backend call tests exist; no frontend/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
+| TD-OPS-02 | High | **Resolved:** CI could not pass | `.github/workflows/cicd.yml` now has per-app jobs and runs backend tests | Merge protection now available | Keep CI green; add secret scanning later | S | P0-01 (done) |
+| TD-OPS-03 | High | README materially inaccurate | README features vs `docs/FEATURES.md` | Misleads users/contributors/AI agents | Rewrite README to as-built + link docs | S | P0-01 |
+| TD-OPS-04 | Medium | TypeScript migration uncommitted | 26 deleted JS files, new TS untracked | Risky working tree; accidental revert | Commit migration separately | S | P0-01 |
+| TD-OPS-05 | Medium | No deployment config in repo | No Docker/Render/Vercel backend config | Undocumented, unreproducible deploys | Document deploy steps; add config if appropriate | S | P0-01 |
+| TD-OPS-06 | Medium | No health endpoint/metrics | `index.ts` only listens | No uptime checks or diagnostics | Add `/health` + structured logs | S | P1-13 |
+| TD-OPS-07 | Medium | No background job processing | Email/media/notifications inline | Latency and lost work on failure | Add queue when volume requires | L | P3-05 |
+| TD-OPS-08 | Low | Incomplete env example | `.env.example` omits `PORT`, `NODE_ENV`, `CLIENT_URL_2..9` | Setup friction | Complete and document | S | P0-01 |
+| TD-OPS-09 | Low | Unused dependencies | frontend `nodemailer`, `@tanstack/react-query`, `next-themes` (partial); backend `http`, `path`, `nodemon` | Install size/attack surface | Remove after confirming | S | P1-11 |
+
+## 6. Confirmed vs Potential
+
+### Confirmed from source
+
+- All Critical/High items above, except where explicitly marked potential.
+- Partial test coverage (backend call unit tests only), README drift, uncommitted migration.
+- Notification crash, post edit break, video-call mismatch, comment count bug.
+- Socket identity trust, Ethereal reset mail, upload validation gaps.
+- Missing indexes/pagination/unbounded arrays.
+- Committed uploads and PII exposure via user lists.
+
+### Potential / environment-dependent (verify before acting)
+
+| Item | Why unverified |
+|---|---|
+| Transactions fail in some environments | Depends on replica-set topology; Atlas normally supports transactions |
+| Cookie `SameSite=None` works correctly | Depends on actual frontend/backend domains and browser behavior |
+| Production backend runs current TS build | Build/deploy configuration is not in the repo |
+| Cloudinary audio/raw behavior | Depends on account settings and resource types |
+| Committed uploads contain personal data | Files exist; ownership/consent cannot be determined from code |
+| Multi-instance realtime is broken | Only relevant if more than one backend instance runs |
+| Email deliverability | Ethereal is confirmed; production SMTP is absent |
+
+## 7. Highest-ROI Cleanup Order
+
+1. Fix verification (CI, test baseline) — without it, everything else is risky.
+2. Authenticate sockets.
+3. Harden uploads and auth (reset, rate limits, headers).
+4. Fix user-visible broken flows (notification, post edit).
+5. Establish validation + response contract.
+6. Add indexes/pagination and resolve the comment source of truth.
+7. Complete or remove half-built features (settings, friend lifecycle).
+8. Remove dead code/dependencies and correct documentation.
+
+## 8. Debt Policy
+
+- New code must not add a new item to this register without a roadmap task or an explicit note in the PR.
+- When a debt item is fixed, update its row (mark resolved, date, PR) rather than deleting history.
+- Do not use this register as permission to perform unrelated rewrites.

@@ -85,7 +85,7 @@ const ProfileHighlights = ({ myPost }) => {
             key={i}
             className="flex flex-col items-center gap-1 cursor-pointer"
           >
-            <div className="w-20 h-20 rounded-full p-[2px] bg-gradient-to-tr from-pink-500 to-yellow-400">
+            <div className="h-20 w-20 rounded-full bg-gray-200 p-[2px]">
               <img
                 src={h.mediaUrl}
                 alt="highlight"
