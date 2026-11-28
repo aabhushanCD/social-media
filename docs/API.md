@@ -109,7 +109,7 @@ The same router is mounted twice.
 | DELETE | `/post/deletePost/:postId` | Yes | path id | 200 `{success,message}` | Owner only |
 | PUT | `/post/updatePost` | Yes | JSON `{postId,newContent}` | 200 `{success,message,post}` | Owner only |
 | PUT | `/post/updatePost/:postId` | Yes | JSON `{newContent}` | 200 `{success,message,post}` | Same handler as above |
-| GET | `/post/getSinglePost/:postId` | **No** | path id | 200 `{post}` | Public; UI does not use it |
+| GET | `/post/getSinglePost/:postId` | Yes | path id | 200 `{post}` | Used by `/post/:postId` detail page |
 | GET | `/post/myPost` | Yes | — | 200 `{success,posts}` | Unpopulated posts |
 | PUT | `/post/like_dislikePost/:postId` | Yes | path id | 200 `{success,message,likes}` | Toggles; emits notification |
 | POST | `/post/sendComment/:postId` | Yes | multipart `commentText`, `file?` | 200 `{message,success,newComment}` | Text or image required |

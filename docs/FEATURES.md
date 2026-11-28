@@ -200,16 +200,16 @@
 - **Implementation:** `CommentListData.jsx` + `comment.service.ts`; backend enforces author/post-owner rules, updates text, removes references, toggles likes.
 - **API:** `PUT /api/post/editComment/:commentId`, `DELETE /api/post/deleteComment/:postId/comment/:commentId`, `PUT /api/post/likeComment/:commentId` (auth).
 - **Database:** `Comment`.
-- **Limitations:** UI exposes the menu to non-owners (server rejects); edit has no cancel; optimistic updates are partial; no notification cleanup on deletion.
+- **Limitations:** Comment images are still not deleted with the comment; no notification cleanup on deletion; no reply editing.
 - **Missing:** Reply editing, admin moderation.
-- **Improvements:** Pass ownership flags to the UI, add cancel/escape handling.
+- **Improvements:** Delete comment media and related notifications; add replies.
 
-### 3.6 Comment Counts — Status 5
+### 3.6 Comment Counts — Status 1
 
 - **Description:** Display like and comment counts.
-- **Implementation:** `PostLikeCommentCount.jsx` reads `post.comments.length`; `PostContainer.updatePostCommentCount` writes a separate `commentCount` property.
-- **Limitations:** Optimistic comment-count updates never affect the displayed value; count resets on refresh; no canonical count field.
-- **Improvement:** Use a single canonical `commentCount` returned by the API, or update `comments` length consistently.
+- **Implementation:** `Post.jsx` owns a local `commentCount` seeded from the post and updated when comments load/create/delete; `PostLikeCommentCount.jsx` renders it.
+- **Limitations:** The count is local to the mounted post; other open views are not synchronized.
+- **Improvement:** Add a canonical count to the API and update it from realtime comment events.
 
 ### 3.7 Delete Post — Status 1
 
@@ -221,20 +221,21 @@
 - **Missing:** Undo, audit trail, cascade for highlights pointing at the post.
 - **Improvements:** Add cleanup for comment media and highlights; consider soft delete.
 
-### 3.8 Edit Post — Status 5
+### 3.8 Edit Post — Status 4
 
 - **Description (intended):** Edit post text.
-- **Implementation:** Backend `PUT /api/post/updatePost` and `PUT /api/post/updatePost/:postId` update `content` for the owner. Frontend has no service or modal. `PostHead.jsx` renders `ToggleMenu` without the `setEditing` prop; `ToggleMenu` calls `setEditing(id)`, which is `undefined`.
-- **Result:** Clicking "Edit post" throws a runtime error. The feature is effectively broken.
-- **Improvement:** Pass an edit handler, add a modal + service, or remove the menu item until implemented. See roadmap P0-06.
+- **Implementation:** Backend `PUT /api/post/updatePost` and `PUT /api/post/updatePost/:postId` update `content` for the owner. The post menu now hides the edit action because no edit UI is implemented, so there is no runtime error.
+- **Missing:** Frontend edit modal/service and feed update.
+- **Improvement:** Add the owner-only edit flow and wire it to the existing endpoints. See roadmap P0-06.
 
-### 3.9 Single Post View — Status 4
+### 3.9 Single Post View — Status 1
 
-- **Description (backend):** Fetch one populated post.
-- **API:** `GET /api/post/getSinglePost/:postId` (**no auth**).
-- **UI:** None. Share links point to `/post/:id`, which matches the catch-all and redirects home.
-- **Limitations:** No route, no page, no authorization; unauthenticated access.
-- **Improvement:** Add a post detail route/page, require auth, and reuse the comment component.
+- **Description:** Fetch and display one post with likes, comments, and inline comment creation.
+- **Implementation:** `PostDetailPage.jsx` fetches `/post/getSinglePost/:postId`; `Post.jsx` renders inline comments when `inlineComments` is set; `PostHead` timestamp and profile media grids link to the detail page.
+- **API:** `GET /api/post/getSinglePost/:postId` (**auth**).
+- **UI:** `/post/:postId` route inside the protected layout.
+- **Limitations:** No privacy enforcement beyond auth; comment pagination is absent.
+- **Improvement:** Add visibility rules and comment pagination.
 
 ### 3.10 Post Search — Status 4
 
@@ -264,11 +265,11 @@
 - README claims trending based on likes/comments. There is no API or aggregation. The former hard-coded topic panel in `RightSideBar.jsx` was removed during the home sidebar redesign.
 - **Improvement:** Aggregate by likes/comments in a time window; cache results.
 
-### 3.15 Share — Status 5
+### 3.15 Share — Status 1
 
-- **Implementation:** `PostAction.jsx` uses `navigator.share` or clipboard with `/post/:postId`.
-- **Limitations:** No `/post/:id` route; no in-app share/repost; copy text says "Smart Learn".
-- **Improvement:** Add a post detail route and correct branding.
+- **Implementation:** `PostAction.jsx` uses `navigator.share` or clipboard with `/post/:postId`; the detail route now exists.
+- **Limitations:** No in-app repost/reaction; shared URL requires the viewer to be logged in.
+- **Improvement:** Add an in-app share/repost flow.
 
 ### 3.16 Nested Comment Replies — Status 6 / 4
 
@@ -566,8 +567,8 @@
 | **1 Fully implemented (basic)** | Register, login, session guard, create post, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
 | **2 Partial** | Logout, password reset, edit profile, highlights, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs |
 | **3 UI only** | Settings privacy/security/notification pages, bookmarks icon, dark mode, group tabs |
-| **4 API only** | Post edit backend, single post, post search, notification read/delete/clear, block field |
-| **5 Broken/inconsistent** | Post edit UI, notification popup, comment counts, share links, settings forms, branding/metadata |
+| **4 API only** | Post edit backend, post search, notification read/delete/clear, block field |
+| **5 Broken/inconsistent** | Notification popup, settings forms, branding/metadata |
 | **6 Not implemented** | Refresh tokens, email verification, roles, rate limiting/sanitization, privacy, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, tests, observability, jobs, migrations |
 | **7 Redundant** | Unused socket module, duplicate skeletons, dead friend service, unused dependencies, duplicate mounts/endpoints |
 

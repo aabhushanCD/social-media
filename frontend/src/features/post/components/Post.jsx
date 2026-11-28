@@ -1,105 +1,159 @@
-import React, { memo, useState } from "react";
+import React, { memo, useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 
-import Comment from "../../comment/CommentSection";
-
+import CommentSection from "../../comment/CommentSection";
+import { getAllComments } from "@/features/comment/comment.service";
 import { useAuth } from "@/features/auth/authContext";
 import PostHead from "./Post/PostHead";
 import PostContent from "./Post/PostContent";
 import PostLikeCommentCount from "./Post/PostLikeCommentCount";
 import PostAction from "./Post/PostAction";
-import { getAllComments } from "@/features/comment/comment.service";
 
-const Post = ({ post, handlePostDelete, updatePostCommentCount }) => {
+const Post = ({ post, handlePostDelete, inlineComments = false }) => {
   const { currentUser } = useAuth();
-  const [likes, setLikes] = useState(post.likes);
-
+  const [likes, setLikes] = useState(post.likes ?? []);
   const [comments, setComments] = useState(null);
+  const [commentCount, setCommentCount] = useState(post.comments?.length ?? 0);
   const [showCommentBox, setShowCommentBox] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(inlineComments);
 
-  // 🔹 Lock/unlock scroll when modal opens/closes
+  const loadComments = useCallback(async () => {
+    setCommentsLoading(true);
 
-  const handleCloseModal = () => {
-    setShowCommentBox(false);
-  };
-  const handleFetchComments = async () => {
-    if (showCommentBox) return setShowCommentBox(false);
     try {
-      setShowCommentBox(true);
-      setComments(null);
-      const res = await getAllComments(post._id);
-      if (res.status === 200) {
-        setComments(res.data.comments);
+      const response = await getAllComments(post._id);
+      if (response.status === 200) {
+        const nextComments = response.data.comments ?? [];
+        setComments(nextComments);
+        setCommentCount(nextComments.length);
       }
     } catch (error) {
-      console.error(error.message);
+      toast.error(error.response?.data?.message || "Could not load comments");
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [post._id]);
+
+  useEffect(() => {
+    if (inlineComments) {
+      loadComments();
+    }
+  }, [inlineComments, loadComments]);
+
+  const handleFetchComments = () => {
+    if (inlineComments) {
+      return;
+    }
+
+    if (showCommentBox) {
+      setShowCommentBox(false);
+      return;
+    }
+
+    setShowCommentBox(true);
+
+    if (comments === null) {
+      loadComments();
     }
   };
+
+  const handleCommentCountChange = (_postId, delta) => {
+    setCommentCount((previous) => Math.max(0, previous + delta));
+  };
+
+  const creatorId = post.creatorId?._id ?? post.creatorId;
+  const canModerate = String(creatorId) === String(currentUser?.userId);
+
   return (
-    <div className="relative ">
-      <div className="flex flex-col  rounded-sm bg-white shadow-sm">
-        {/* header */}
+    <>
+      <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <PostHead
           currentUser={currentUser}
           post={post}
           handlePostDelete={handlePostDelete}
         />
-        {/* content */}
+
         <PostContent post={post} />
-        {/* likes/comments count */}
+
         <PostLikeCommentCount
           currentUser={currentUser}
-          post={post}
           likes={likes}
+          commentCount={commentCount}
         />
-        {/* actions */}
+
         <PostAction
           likes={likes}
           currentUser={currentUser}
           setLikes={setLikes}
           post={post}
-          setComments={setComments}
           handleFetchComments={handleFetchComments}
         />
-      </div>
 
-      {/* 🔹 Comment Modal */}
-      {showCommentBox && (
+        {inlineComments && (
+          <section className="border-t border-gray-100">
+            <div className="flex items-center justify-between px-4 py-3">
+              <h2 className="text-sm font-semibold text-gray-900">Comments</h2>
+              <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600">
+                {commentCount}
+              </span>
+            </div>
+
+            <CommentSection
+              postId={post._id}
+              comments={comments}
+              setComments={setComments}
+              updatePostCommentCount={handleCommentCountChange}
+              loading={commentsLoading}
+              canModerate={canModerate}
+            />
+          </section>
+        )}
+      </article>
+
+      {!inlineComments && showCommentBox && (
         <div
-          className="bg-black/50 z-50"
-          onClick={handleCloseModal} // close when clicking outside
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          onClick={() => setShowCommentBox(false)}
         >
           <div
-            className="bg-white shadow-lg w-full max-h-[90vh] overflow-auto p-4"
-            onClick={(e) => e.stopPropagation()} // prevent closing when clicking inside
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+            onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex justify-between items-center  px-4 py-3 border-b">
-              <h2 className="text-lg font-semibold">Comments</h2>
-              <X
-                className="cursor-pointer hover:text-red-500"
-                onClick={handleCloseModal}
-              />
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+              <div>
+                <h2 className="text-base font-semibold text-gray-900">
+                  Comments
+                </h2>
+                <p className="text-xs text-gray-500">
+                  {commentCount} {commentCount === 1 ? "comment" : "comments"}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Close comments"
+                className="rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                onClick={() => setShowCommentBox(false)}
+              >
+                <X size={18} />
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              {comments === null ? (
-                <div className="text-center py-6 text-gray-500">
-                  Loading comments...{" "}
-                </div>
-              ) : (
-                <Comment
-                  postId={post._id}
-                  serverComment={post.comments}
-                  handleFetchComments={handleFetchComments}
-                  comments={comments}
-                  setComments={setComments}
-                  updatePostCommentCount={updatePostCommentCount}
-                />
-              )}
+
+            <div className="flex-1 overflow-y-auto">
+              <CommentSection
+                postId={post._id}
+                comments={comments}
+                setComments={setComments}
+                updatePostCommentCount={handleCommentCountChange}
+                loading={commentsLoading}
+                canModerate={canModerate}
+              />
             </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

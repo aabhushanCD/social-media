@@ -56,15 +56,15 @@
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
 | TD-FE-01 | High | Notification popup crashes on live events | `Notification.jsx`: `setNotificationData(true)` then spreads `prev`; missing `setNewMessageNotification` prop | Users lose realtime notifications / component error | Array-only functional updates; lift subscription; pass setters | S | P0-05 |
-| TD-FE-02 | High | Post edit is broken | `PostHead.jsx` omits `setEditing`; `ToggleMenu` calls it | Runtime error on a visible menu item | Add handler/modal/service or remove item | S | P0-06 |
+| TD-FE-02 | Medium | Post editing has no UI | Backend endpoints exist; the edit menu is hidden | Owners cannot edit posts in-app | Add owner-only edit modal/service and update the feed | S | P0-06 |
 | TD-FE-03 | High | Audio/video calling was nonfunctional | Event mismatch, no call identity/state, peer lifecycle broken, no TURN | Broken advertised feature | Core replaced with CallProvider + backend call module; TURN deployment and automated tests remain | L | P1-12 (core done) |
 | TD-CALL-01 | High | No TURN deployment/validation | Only configurable STUN/TURN env exists; no TURN server is provisioned | Calls fail on restrictive NAT/firewalls | Provision TURN, test relay-only, use short-lived credentials | M | C-05 |
 | TD-CALL-02 | High | No automated calling tests | No unit/socket/E2E coverage for calls | Signaling/media regressions unverified | Add Vitest/socket tests + Playwright fake-media E2E | L | C-13 |
 | TD-CALL-03 | Medium | In-memory call registry | `call.registry.ts` is process-local | Multi-instance backend splits active calls | Redis/shared registry + Socket.IO Redis adapter | L | C-15 |
-| TD-FE-04 | Medium | Comment count updates target the wrong field | `PostContainer.jsx` writes `commentCount`; UI reads `post.comments.length` | Counts never update optimistically | Use one canonical count | S | P1-09 |
-| TD-FE-05 | Medium | Comment input can get stuck loading | `CommentInput.jsx` sets loading before an early empty-comment return | Button remains a spinner | Reset loading on all paths | S | P0-06 |
+| TD-FE-04 | Low | **Resolved:** Comment counts use a local canonical count | `Post.jsx` owns `commentCount`; create/delete update it | Counts now update immediately in the mounted post | Sync across views/realtime later | S | P1-09 (done) |
+| TD-FE-05 | Low | **Resolved:** Comment input loading state | `CommentInput.jsx` now resets loading in `finally` and validates before sending | No stuck spinner | Keep the pattern for new async actions | S | P0-06 (done) |
 | TD-FE-06 | Medium | Settings UI is nonfunctional | Placeholder pages; inert form fields | Misleading product surface | Implement persistence or hide pages | M | P1-10 |
-| TD-FE-07 | Medium | Dead links/routes | `/timeline`, `/account`, `/search`, `/post/:id` | 404/redirect confusion; broken sharing | Centralize route config; add or remove routes | S | P2-06 |
+| TD-FE-07 | Medium | Dead links/routes | `/timeline`, `/account`, `/search` | 404/redirect confusion | Centralize route config; add or remove routes | S | P2-06 |
 | TD-FE-08 | Medium | No error boundary; weak loading/error states | App shell renders directly | White-screen crashes; silent failures | Add boundary + consistent states | M | P1-13 |
 | TD-FE-09 | Medium | Accessibility gaps | Icon-only buttons, clickable divs, missing labels/alt | Not usable with keyboard/screen readers | Semantic controls, labels, focus states | M | P1-13 |
 | TD-FE-10 | Medium | Server state duplicated across local hooks | Feed/post/chat/friend state split across components | Stale data, inconsistent counts, race conditions | Adopt a single query/cache strategy | M | P1-11 |

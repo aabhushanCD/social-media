@@ -1,155 +1,257 @@
 import React, { memo, useEffect, useRef, useState } from "react";
-import { deleteComment, editComment, likeComments } from "../comment.service";
+import { Check, Heart, X } from "lucide-react";
 import { toast } from "sonner";
-import { timeAgo } from "@/utils/constants";
-import { Heart, SendIcon } from "lucide-react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import ToggleMenu from "@/components/ToggleMenu";
+import { useAuth } from "@/features/auth/authContext";
+import { getInitials } from "@/utils/getInitials";
+import { timeAgo } from "@/utils/constants";
+
+import { deleteComment, editComment, likeComments } from "../comment.service";
 
 const CommentListData = ({
   comment,
   setComments,
   postId,
   updatePostCommentCount,
+  canModerate = false,
 }) => {
-  const [activeMenu, setActiveMenu] = useState(null);
-  const [editingCommentId, setEditingCommentId] = useState(null);
+  const { currentUser } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [editingText, setEditingText] = useState("");
+  const [saving, setSaving] = useState(false);
   const menuRef = useRef(null);
 
-  const handleDeleteComment = async (commentId) => {
-    try {
-      const res = await deleteComment(postId, commentId);
-      if (res.status === 200) {
-        toast.success("Comment Deleted Successfully");
-        setComments((prevComments) =>
-          prevComments.filter((comment) => comment._id !== commentId),
-        );
-        updatePostCommentCount?.(postId, -1);
-      }
-    } catch (error) {
-      console.error("Something went wrong to delete comment");
-      toast.error(error.response?.data?.message || "Failed to delete comment");
-    }
-  };
+  const userId = currentUser?.userId;
+  const isOwner = String(comment.creatorId?._id) === String(userId);
+  const canDelete = isOwner || canModerate;
+  const likes = comment.likes ?? [];
+  const liked = likes.some((id) => String(id) === String(userId));
+  const name = comment.creatorId?.name || "User";
 
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setActiveMenu(false);
-        setEditingCommentId(false);
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setMenuOpen(false);
       }
     };
+
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleEditComment = async (commentId) => {
-    if (!editingText.trim()) return toast.error("Comment cannot be empty");
+  const handleDeleteComment = async (commentId) => {
     try {
-      const res = await editComment(editingText, commentId);
-      if (res.status === 200) {
-        setComments((prev) =>
-          prev.map((c) =>
-            c._id === commentId ? { ...c, text: res.data.comment.text } : c,
-          ),
+      const response = await deleteComment(postId, commentId);
+      if (response.status === 200) {
+        setComments((previous) =>
+          (previous ?? []).filter((item) => item._id !== commentId),
         );
-        setEditingCommentId(null);
-        setEditingText("");
-        toast.success("Comment updated!");
+        updatePostCommentCount?.(postId, -1);
+        toast.success("Comment deleted");
       }
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to edit comment");
+      toast.error(
+        error.response?.data?.message || "Could not delete the comment.",
+      );
     }
   };
 
-  const likeComment = async (commentId) => {
+  const startEditing = () => {
+    setEditingText(comment.text ?? "");
+    setEditing(true);
+    setMenuOpen(false);
+  };
+
+  const cancelEditing = () => {
+    setEditing(false);
+    setEditingText("");
+  };
+
+  const handleEditComment = async () => {
+    if (!editingText.trim()) {
+      toast.error("Comment cannot be empty.");
+      return;
+    }
+
+    setSaving(true);
+
     try {
-      const res = await likeComments(commentId);
-      if (res.status === 200) {
-        // Update comment likes locally
-        setComments((prev) =>
-          prev.map((c) =>
-            c._id === commentId ? { ...c, likes: res.data.totalLike } : c,
+      const response = await editComment(editingText, comment._id);
+      if (response.status === 200) {
+        setComments((previous) =>
+          (previous ?? []).map((item) =>
+            item._id === comment._id
+              ? { ...item, text: response.data.comment.text }
+              : item,
+          ),
+        );
+        cancelEditing();
+        toast.success("Comment updated");
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not update the comment.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLikeComment = async () => {
+    const previousLikes = likes;
+    const nextLikes = liked
+      ? previousLikes.filter((id) => String(id) !== String(userId))
+      : [...previousLikes, userId];
+
+    setComments((previous) =>
+      (previous ?? []).map((item) =>
+        item._id === comment._id ? { ...item, likes: nextLikes } : item,
+      ),
+    );
+
+    try {
+      const response = await likeComments(comment._id);
+      if (response.status === 200) {
+        setComments((previous) =>
+          (previous ?? []).map((item) =>
+            item._id === comment._id
+              ? { ...item, likes: response.data.totalLike }
+              : item,
           ),
         );
       }
-    } catch (error) {
-      console.error("Failed to like comment", error);
+    } catch {
+      setComments((previous) =>
+        (previous ?? []).map((item) =>
+          item._id === comment._id ? { ...item, likes: previousLikes } : item,
+        ),
+      );
+      toast.error("Could not update the like.");
     }
   };
 
   return (
-    <div key={comment._id} className="mt-3">
-      <div className="flex justify-between items-start gap-3 group">
-        <div className="flex gap-3 w-full">
-          {/* Avatar */}
-          <img
-            src={comment.creatorId?.imageUrl}
-            alt="user"
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-gray-200"
-          />
+    <article className="px-4 py-3">
+      <div className="flex gap-3">
+        <Avatar className="h-9 w-9 shrink-0">
+          {comment.creatorId?.imageUrl ? (
+            <AvatarImage src={comment.creatorId.imageUrl} alt={name} />
+          ) : null}
+          <AvatarFallback className="bg-gray-100 text-xs font-semibold text-gray-600">
+            {getInitials(name)}
+          </AvatarFallback>
+        </Avatar>
 
-          {/* Comment Bubble */}
-          <div className="bg-gray-100 dark:bg-neutral-800 rounded-2xl px-4 py-2 w-full max-w-[520px] shadow-sm">
-            {/* Name */}
-            <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-              {comment.creatorId?.name}
-            </p>
+        <div className="min-w-0 flex-1">
+          <div className="rounded-2xl bg-gray-50 px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="truncate text-sm font-semibold text-gray-900">
+                {name}
+              </p>
+              <span className="shrink-0 text-[11px] text-gray-400">
+                {timeAgo(comment.createdAt)}
+              </span>
+            </div>
 
-            {/* Edit Mode */}
-            {editingCommentId === comment._id ? (
-              <div className="flex items-center gap-2 mt-2">
-                <input
-                  className="flex-1 border border-gray-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-400"
+            {editing ? (
+              <div className="mt-2 space-y-2">
+                <Textarea
                   value={editingText}
-                  onChange={(e) => setEditingText(e.target.value)}
+                  onChange={(event) => setEditingText(event.target.value)}
+                  rows={2}
+                  className="min-h-[60px] resize-none border-gray-200 bg-white text-sm"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      handleEditComment();
+                    }
+                  }}
+                  autoFocus
                 />
-
-                <SendIcon
-                  onClick={() => handleEditComment(comment._id)}
-                  className="w-5 h-5 text-blue-500 cursor-pointer hover:scale-110 transition"
-                />
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 bg-blue-600 px-3 text-xs text-white hover:bg-blue-700"
+                    disabled={saving}
+                    onClick={handleEditComment}
+                  >
+                    <Check size={14} />
+                    Save
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-3 text-xs"
+                    onClick={cancelEditing}
+                  >
+                    <X size={14} />
+                    Cancel
+                  </Button>
+                </div>
               </div>
             ) : (
-              <p className="text-sm text-gray-700 dark:text-gray-300 mt-1">
-                {comment.text}
-              </p>
+              comment.text && (
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">
+                  {comment.text}
+                </p>
+              )
             )}
 
-            {/* Image */}
             {comment.imageUrl && (
               <img
                 src={comment.imageUrl}
-                className="rounded-lg mt-2 w-44 h-44 object-cover"
-                alt=""
+                alt="Comment attachment"
+                className="mt-2 max-h-64 rounded-xl border border-gray-200 object-cover"
               />
             )}
-
-            {/* Footer */}
-            <div className="flex items-center gap-4 text-xs text-gray-500 mt-2">
-              <span>{timeAgo(comment.createdAt)}</span>
-
-              <button
-                onClick={() => likeComment(comment._id)}
-                className="flex items-center gap-1 hover:text-red-500 transition"
-              >
-                <Heart className="w-4 h-4" />
-                {comment.likes?.length || 0}
-              </button>
-            </div>
           </div>
+
+          <div className="mt-1.5 flex items-center gap-4 pl-1 text-xs text-gray-500">
+            <button
+              type="button"
+              aria-label={liked ? "Unlike comment" : "Like comment"}
+              className={`flex items-center gap-1 transition-colors hover:text-red-500 ${
+                liked ? "text-red-500" : ""
+              }`}
+              onClick={handleLikeComment}
+            >
+              <Heart size={14} fill={liked ? "currentColor" : "none"} />
+              {likes.length}
+            </button>
+
+            {isOwner && !editing && (
+              <button
+                type="button"
+                className="transition-colors hover:text-gray-900"
+                onClick={startEditing}
+              >
+                Edit
+              </button>
+            )}
+          </div>
+        </div>
+
+        {canDelete && (
           <ToggleMenu
             menuRef={menuRef}
-            setMenuOpen={setActiveMenu}
-            isMenuOpen={activeMenu}
+            setMenuOpen={setMenuOpen}
+            isMenuOpen={menuOpen}
             handleDelete={handleDeleteComment}
-            setEditing={setEditingCommentId}
+            setEditing={isOwner ? startEditing : undefined}
             id={comment._id}
+            editLabel="Edit comment"
+            deleteLabel="Delete comment"
           />
-        </div>
+        )}
       </div>
-    </div>
+    </article>
   );
 };
 
