@@ -45,7 +45,7 @@ flowchart TD
 - **Status:** Done (workflow fixed; backend call tests added). The TypeScript migration still needs a separate commit.
 - **Description:** Replace the broken single-job workflow with per-app jobs; add a root `README`/docs verification section; ensure typecheck/lint/build/test commands run in the correct directories.
 - **Reason:** The old workflow ran `npm ci` at the repository root, which has no `package.json`, so CI could never pass.
-- **Expected outcome:** A pull request runs backend install → typecheck → build → test and frontend install → lint → build. The uncommitted TS migration is committed separately (confirm with the user).
+- **Expected outcome:** A pull request runs backend install → typecheck → build → test and frontend install → lint → build. The TS migration is committed.
 - **Affected files/modules:** `.github/workflows/cicd.yml`, optionally a minimal root `package.json` with scripts, `Backend/package.json`, `frontend/package.json`, `docs/DEVELOPMENT_GUIDELINES.md`, `README.md` (verification section).
 - **Dependencies:** None.
 - **Acceptance criteria:**

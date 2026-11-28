@@ -80,7 +80,7 @@
 | TD-OPS-01 | High | Automated test coverage is partial | 11 backend call tests exist; no frontend/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
 | TD-OPS-02 | High | **Resolved:** CI could not pass | `.github/workflows/cicd.yml` now has per-app jobs and runs backend tests | Merge protection now available | Keep CI green; add secret scanning later | S | P0-01 (done) |
 | TD-OPS-03 | High | README materially inaccurate | README features vs `docs/FEATURES.md` | Misleads users/contributors/AI agents | Rewrite README to as-built + link docs | S | P0-01 |
-| TD-OPS-04 | Medium | TypeScript migration uncommitted | 26 deleted JS files, new TS untracked | Risky working tree; accidental revert | Commit migration separately | S | P0-01 |
+| TD-OPS-04 | Medium | **Resolved:** TypeScript migration | Old JS files removed; TS sources committed; typecheck/build pass | Risk of accidental revert eliminated | Keep CI typechecking on every PR | S | P0-01 (done) |
 | TD-OPS-05 | Medium | No deployment config in repo | No Docker/Render/Vercel backend config | Undocumented, unreproducible deploys | Document deploy steps; add config if appropriate | S | P0-01 |
 | TD-OPS-06 | Medium | No health endpoint/metrics | `index.ts` only listens | No uptime checks or diagnostics | Add `/health` + structured logs | S | P1-13 |
 | TD-OPS-07 | Medium | No background job processing | Email/media/notifications inline | Latency and lost work on failure | Add queue when volume requires | L | P3-05 |
@@ -92,7 +92,7 @@
 ### Confirmed from source
 
 - All Critical/High items above, except where explicitly marked potential.
-- Partial test coverage (backend call unit tests only), README drift, uncommitted migration.
+- Partial test coverage (backend call unit tests only) and remaining README/doc drift.
 - Notification crash, post edit break, video-call mismatch, comment count bug.
 - Socket identity trust, Ethereal reset mail, upload validation gaps.
 - Missing indexes/pagination/unbounded arrays.

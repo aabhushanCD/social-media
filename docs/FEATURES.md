@@ -522,7 +522,7 @@
 
 ### 9.4 TypeScript Migration — Status 2
 
-- Backend source is TypeScript and typechecks; frontend is JS/JSX; the migration is uncommitted. `dist/` is generated.
+- Backend source is TypeScript and typechecks; frontend is JS/JSX; the migration is committed. `dist/` is generated.
 - **Improvement:** Commit the migration as a dedicated change, then decide on frontend TS adoption.
 
 ### 9.5 Environment/Secret Hygiene — Status 2

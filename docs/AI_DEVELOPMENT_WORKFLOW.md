@@ -13,7 +13,7 @@
 5. **Never claim verification you did not perform.** State exactly which commands ran and their results.
 6. **Do not add dependencies, schema fields, endpoints, or breaking API changes without explicit approval.**
 7. **Never expose secrets, tokens, cookies, `.env` values, or user data.**
-8. **Do not touch the uncommitted TypeScript migration or committed uploads unless the task explicitly says so.**
+8. **Do not revert the committed TypeScript migration or add committed uploads.**
 9. **If information is missing or ambiguous, stop and ask.** Do not invent requirements.
 10. **Update documentation** (`docs/API.md`, `docs/DATABASE.md`, `docs/FEATURES.md`, roadmap status) when behavior changes.
 

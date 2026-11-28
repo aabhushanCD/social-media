@@ -28,7 +28,7 @@ The UI and copy target consumer social users (the "Gen-Z" branding, emoji-heavy 
 
 Critical current-state facts:
 
-- The Backend is undergoing an **uncommitted JavaScript → TypeScript migration**. The committed baseline still contains the old `.js` files; the working tree deletes them and adds `.ts` files. `Backend/npm run typecheck` passes.
+- The Backend JavaScript → TypeScript migration is **committed**. `Backend/npm run typecheck` passes.
 - The Frontend remains JavaScript/JSX (one `.ts` utility file).
 - Backend call unit tests exist (`Backend/npm test`). Frontend/browser/WebRTC tests are still missing.
 - CI now runs backend typecheck/build/test and frontend lint/build.

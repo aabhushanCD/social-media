@@ -6,19 +6,20 @@ Operational contract for AI agents working in this repository. Read this first, 
 
 A MERN-style social network: React 19 + Vite SPA, Express 5 + TypeScript API, MongoDB/Mongoose, Socket.IO, Cloudinary.
 
-Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, friends, 1:1 messaging, notifications, user search, settings, and an incomplete WebRTC call feature.
+Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, friends, 1:1 messaging, notifications, user search, settings, and one-to-one audio/video calling.
 
-**Maturity:** prototype/MVP. It is feature-rich but not production-hardened. The README overstates capabilities.
+**Maturity:** prototype/MVP. It is feature-rich but not production-hardened. The README now reflects the as-built state.
 
 ## 2. Current Repository State (verify before assuming)
 
-- The Backend is mid-migration from JS to TS in the **uncommitted working tree**. Old `.js` files are deleted; new `.ts` files may be untracked. Do not revert, delete, or “clean up” this migration.
-- `Backend/npm run typecheck` currently passes.
-- `frontend/npm run lint` currently passes with warnings only (0 errors).
+- The Backend TypeScript migration is committed. Keep the module architecture and `.js` import suffixes.
+- `Backend/npm run typecheck` passes.
+- `Backend/npm run format:check`, `npm run lint`, and `npm test` pass.
+- `frontend/npm run format:check` and `npm run lint` pass with warnings only (0 errors).
 - Backend call unit tests exist (`cd Backend && npm test`). There are no frontend component or browser/WebRTC tests yet.
-- CI now runs backend typecheck/build/test and frontend lint/build.
+- CI runs backend format/lint/typecheck/build/test and frontend format/lint/build.
 - `Backend/public/uploads/` contains committed user media. Do not add to it or commit uploads.
-- No `docs/` existed before this set; now it does.
+- The `docs/` knowledge base exists and is the source of truth for behavior.
 
 ## 3. Read These First
 
