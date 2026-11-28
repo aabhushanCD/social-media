@@ -24,7 +24,6 @@ export const NotificationProvider = ({ children }) => {
     // Prevent duplicate connection
     if (!socketRef.current) {
       const newSocket = io(SocketApi, {
-        auth: { userId: currentUser.userId },
         withCredentials: true,
       });
 
