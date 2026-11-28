@@ -1,14 +1,17 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 const ProfilePostsGrid = ({ posts }) => {
   return (
     <>
       {posts?.length > 0 ? (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 py-4">
+        <div className="grid grid-cols-2 gap-2 py-4 md:grid-cols-3">
           {posts.map((post) => (
-            <div
+            <Link
               key={post._id}
-              className="relative aspect-square bg-gray-100 overflow-hidden rounded-md cursor-pointer group"
+              to={`/post/${post._id}`}
+              aria-label="Open post"
+              className="group relative aspect-square cursor-pointer overflow-hidden rounded-md bg-gray-100"
             >
               {post?.media?.length > 0 ? (
                 <>
@@ -32,11 +35,11 @@ const ProfilePostsGrid = ({ posts }) => {
                   )}
                 </>
               ) : (
-                <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+                <div className="flex h-full items-center justify-center text-sm text-gray-400">
                   No Media
                 </div>
               )}
-            </div>
+            </Link>
           ))}
         </div>
       ) : (

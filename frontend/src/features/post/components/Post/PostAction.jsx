@@ -1,7 +1,11 @@
 import React from "react";
 import { toast } from "sonner";
-import { like_dislikePost } from "../../postService";
 import { Heart, MessageCircle, Share2 } from "lucide-react";
+
+import { like_dislikePost } from "../../postService";
+
+const actionClass =
+  "flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900";
 
 const PostAction = ({
   likes,
@@ -10,11 +14,13 @@ const PostAction = ({
   post,
   handleFetchComments,
 }) => {
+  const liked = likes.includes(currentUser.userId);
+
   const handleShare = async (postId) => {
     const shareUrl = `${window.location.origin}/post/${postId}`;
     const shareData = {
-      title: "Check out this post!",
-      text: "I found something interesting on Smart Learn 👀",
+      title: "Check out this post",
+      text: "I found something interesting on this platform.",
       url: shareUrl,
     };
 
@@ -23,9 +29,8 @@ const PostAction = ({
         await navigator.share(shareData);
         toast.success("Post shared successfully!");
       } else {
-        // Fallback for unsupported browsers
         await navigator.clipboard.writeText(shareUrl);
-        toast.info("Browser doesn’t support sharing. Link copied instead!");
+        toast.info("Link copied to clipboard.");
       }
     } catch (error) {
       if (error.name !== "AbortError") {
@@ -37,21 +42,20 @@ const PostAction = ({
 
   const handleLike = async (postId) => {
     const userId = currentUser.userId;
-    const alreadyLiked = likes.includes(userId);
 
-    // 1️⃣ Optimistically update UI
-    setLikes((prevLikes) =>
-      alreadyLiked
-        ? prevLikes.filter((id) => id !== userId)
-        : [...prevLikes, userId],
+    setLikes((previousLikes) =>
+      liked
+        ? previousLikes.filter((id) => id !== userId)
+        : [...previousLikes, userId],
     );
+
     try {
       await like_dislikePost(postId);
     } catch (error) {
-      setLikes((prevLikes) =>
-        alreadyLiked
-          ? [...prevLikes, userId]
-          : prevLikes.filter((id) => id !== userId),
+      setLikes((previousLikes) =>
+        liked
+          ? [...previousLikes, userId]
+          : previousLikes.filter((id) => id !== userId),
       );
       console.error(error.message);
       toast.error("Failed to update like");
@@ -59,30 +63,36 @@ const PostAction = ({
   };
 
   return (
-    <div className="flex justify-around p-2 border-1">
-      <span
-        className={`flex gap-2  items-center cursor-pointer hover:text-blue-500 transition ${
-          likes.includes(currentUser.userId) ? "text-green-400" : ""
-        }`}
+    <div className="flex gap-1 border-t border-gray-100 px-2 py-1.5">
+      <button
+        type="button"
+        className={`${actionClass} ${liked ? "text-red-500 hover:text-red-600" : ""}`}
+        aria-label={liked ? "Unlike post" : "Like post"}
         onClick={() => handleLike(post._id)}
       >
-        <Heart
-          className={`w-5 h-5 ${
-            likes.includes(currentUser.userId)
-              ? "text-red-500"
-              : "text-gray-500"
-          }`}
-        />
+        <Heart size={18} fill={liked ? "currentColor" : "none"} />
         Like
-      </span>
-      <span className="flex gap-2 cursor-pointer" onClick={handleFetchComments}>
-        <MessageCircle />
+      </button>
+
+      <button
+        type="button"
+        className={actionClass}
+        aria-label="View comments"
+        onClick={handleFetchComments}
+      >
+        <MessageCircle size={18} />
         Comment
-      </span>
-      <span className="flex gap-2 cursor-pointer ">
-        <Share2 onClick={() => handleShare(post._id)} />
+      </button>
+
+      <button
+        type="button"
+        className={actionClass}
+        aria-label="Share post"
+        onClick={() => handleShare(post._id)}
+      >
+        <Share2 size={18} />
         Share
-      </span>
+      </button>
     </div>
   );
 };

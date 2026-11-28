@@ -12,6 +12,10 @@ export const getPostPagenation = (page) => {
   return api.get(`/post/getPostPagenation?limit=${3}&page=${page}`);
 };
 
+export const getSinglePost = (postId) => {
+  return api.get(`/post/getSinglePost/${postId}`);
+};
+
 export const deletePost = (id) => {
   return api.delete(`/post/deletePost/${id}`);
 };

@@ -163,13 +163,12 @@ Do not assume these work:
 
 - **Password reset:** uses Ethereal test SMTP; tokens reusable; enumeration.
 - **Uploads:** no MIME/size validation; temp/orphan cleanup gaps.
-- **Post edit UI:** `ToggleMenu` gets no `setEditing`; clicking Edit throws.
+- **Post edit UI:** Backend endpoints exist, but the edit action is hidden because no edit modal is implemented.
 - **Notification popup:** sets array state to boolean then spreads it; missing message-notify setter.
 - **Calling:** core one-to-one flow is implemented; TURN, real-device/browser tests, history UI, and multi-instance registry remain. See `docs/calling/`.
-- **Comment counts:** optimistic updates target a field the UI does not render.
 - **Settings:** privacy/security/notification pages are placeholders; account form is read-only.
 - **Friend lifecycle:** no remove/decline/block endpoints; Decline button is dead.
-- **Dead links/routes:** `/timeline`, `/account`, `/search`, `/post/:id`.
+- **Dead links/routes:** `/timeline`, `/account`, `/search`.
 - **README claims:** refresh tokens, privacy, hashtags, bookmarks, typing/read/online, grouped notifications, rate limiting/sanitization/roles, admin/moderation — not implemented.
 
 ## 9. Safe Feature Workflow

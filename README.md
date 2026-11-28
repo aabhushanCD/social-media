@@ -92,6 +92,8 @@ The following work end-to-end on the happy path:
 - Delete your own posts.
 - Comment with text and/or an image.
 - Edit, delete, and like comments (ownership enforced by the API).
+- Structured comment composer and comment list with avatars, image previews, optimistic likes, and ownership-aware menus.
+- Post detail page at `/post/:postId` with inline comments; profile grids and post timestamps link to it.
 
 ### Friends
 
@@ -134,7 +136,7 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 
 | Area | Status |
 |---|---|
-| Post editing | Backend exists, but the frontend Edit menu throws because the edit handler is not wired |
+| Post editing | Backend exists, but the post menu hides Edit because no edit UI is implemented |
 | Audio/video calls | Core flow implemented; TURN is required for restrictive networks, call history UI is missing, and real-device/automated testing is pending |
 | Notification read/delete/clear | Backend endpoints exist; the UI does not call them, and the live popup has a state bug |
 | Remove/decline/block friends | Not implemented (block is schema-only) |
@@ -142,7 +144,6 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 | Hashtags, mentions, trending posts | Not implemented (the former hard-coded trend panel was removed) |
 | Saved/bookmarked posts | Not implemented (icon only) |
 | Typing indicators, read receipts, online status | Not implemented |
-| Post detail page and share links | `/post/:id` does not exist |
 | Settings | Account page is read-only; Privacy/Security/Notification pages are placeholders |
 | Dark mode | CSS tokens exist, but there is no theme toggle |
 | Refresh tokens, email verification, roles/admin | Not implemented |

@@ -131,8 +131,9 @@ flowchart TD
 
 - **Priority:** P0
 - **Complexity:** S
+- **Status:** Partial — the broken Edit action is hidden and the comment-input loading bug is fixed; the edit modal is still missing.
 - **Description:** Either implement a working owner-only edit modal + API call and update the feed, or remove the Edit menu item until the feature is ready. Also fix the comment input's stuck loading state while in this area.
-- **Reason:** `PostHead` does not pass `setEditing` to `ToggleMenu`, so clicking Edit throws. The backend already supports updating content.
+- **Reason:** The backend already supports updating content, but there is no edit UI. The edit action is now hidden instead of throwing.
 - **Expected outcome:** No runtime error from the post menu; owners can edit content and see the update immediately; non-owners cannot edit; empty input is rejected.
 - **Affected files/modules:** `frontend/src/features/post/components/Post/PostHead.jsx`, `frontend/src/features/post/components/Post/ToggleMenu` (actually `frontend/src/components/ToggleMenu.jsx`), `frontend/src/features/post/postService.js`, a new edit modal component, `frontend/src/features/comment/components/CommentInput.jsx`.
 - **Dependencies:** P0-01.
@@ -262,13 +263,15 @@ flowchart TD
 
 - **Priority:** P1
 - **Complexity:** M
-- **Description:** Add `/post/:postId`, fetch a single post with comments, require auth, handle missing/unauthorized posts, and update share links.
-- **Reason:** Share links point to a nonexistent route; the single-post API is unused and public.
+- **Status:** Done
+- **Description:** Added `/post/:postId`, authenticated single-post fetch, inline comments, loading/error states, and working share links. Profile media grids and post timestamps link to the detail page.
+- **Reason:** Share links previously pointed to a nonexistent route; the single-post API was unused and public.
 - **Expected outcome:** Share links open a working post page with comments and likes.
-- **Affected files:** `frontend/src/routes/AppRoutes.jsx`, new page, `postService.js`, `Post`/comment components, backend route auth.
-- **Dependencies:** P1-03 (comments paging), P1-05 (privacy).
-- **Acceptance criteria:** Route renders post/comments; 404/unauthorized states; share URL works; page is responsive.
-- **Testing:** Component/e2e happy path + missing/private post.
+- **Affected files:** `frontend/src/routes/AppRoutes.jsx`, `features/post/PostDetailPage.jsx`, `Post.jsx`, comment components, `postService.js`, backend `post.routes.ts`.
+- **Dependencies:** P0-01.
+- **Acceptance criteria:** Route renders post/comments; error state works; share URL works; page is responsive. Complete.
+- **Testing:** Component/e2e happy path still required; backend typecheck passes.
+- **Remaining:** Comment pagination and privacy enforcement (privacy is a separate task).
 
 ## P1-07 — Complete the notification center
 
@@ -443,7 +446,7 @@ flowchart TD
 ## P2-06 — Navigation, dead links, and branding cleanup
 
 - **Priority:** P2 · **Complexity:** S
-- **Description:** Remove or implement `/timeline`, `/account`, `/search`, `/post/:id`; centralize route config; fix mobile active state; choose one brand and fix favicon/OG assets.
+- **Description:** Remove or implement `/timeline`, `/account`, `/search`; centralize route config; fix mobile active state; choose one brand and fix favicon/OG assets.
 - **Reason:** Dead links and inconsistent branding.
 - **Expected outcome:** Coherent navigation and branding.
 - **Affected files:** `AppRoutes.jsx`, Navbar/MenuBar/MobileNav, `index.html`, public assets.

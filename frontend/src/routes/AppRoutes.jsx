@@ -7,6 +7,7 @@ import ProtectedRoute from "./ProtectedRoute";
 import PublicRoutes from "./PublicRoutes";
 import Home from "@/components/Home";
 import Profile from "@/features/profile/MyProfile";
+import PostDetailPage from "@/features/post/PostDetailPage";
 import FriendContainer from "@/features/friend/FriendContainer";
 import Messanger from "@/features/message/Messanger";
 import OtherProfile from "@/features/profile/OtherProfile";
@@ -38,6 +39,7 @@ const AppRoutes = () => {
           <Route path="profile" element={<Profile />} />
           <Route path="/friend" element={<FriendContainer />} />
           <Route path="/newsfeeds" element={<Home />} />
+          <Route path="/post/:postId" element={<PostDetailPage />} />
 
           <Route path="/user/profile/:Id" element={<OtherProfile />} />
           <Route

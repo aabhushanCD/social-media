@@ -69,6 +69,7 @@ flowchart TD
 | `/newsfeeds` | `Home` | Protected + Layout | Duplicate feed route |
 | `/profile` | `features/profile/MyProfile.jsx` | Protected + Layout | Own profile |
 | `/user/profile/:Id` | `features/profile/OtherProfile.jsx` | Protected + Layout | Other profile |
+| `/post/:postId` | `features/post/PostDetailPage.jsx` | Protected + Layout | Post detail with inline comments |
 | `/friend` | `features/friend/FriendContainer.jsx` | Protected + Layout | Friends |
 | `/notification` | `features/notification/NotificationPage.jsx` | Protected + Layout | Notification page |
 | `/messanger` | `features/message/Messanger.jsx` | Protected, no Layout | Full-screen chat; calls are handled by the global provider |
@@ -76,7 +77,7 @@ flowchart TD
 | `/login`, `/signup`, `/forget-password`, `/reset/:id/:token` | Auth pages | PublicRoutes | Redirect to `/home` if authenticated |
 | `*` | Redirect | ProtectedRoute | Redirects to `/home` |
 
-Dead/incorrect links exist: `/timeline` and `/account` (Navbar), `/search` (MenuBar), `/post/:id` (share), and an index route with `path="/home"`.
+Dead/incorrect links exist: `/timeline` and `/account` (Navbar), `/search` (MenuBar), and an index route with `path="/home"`. Post share links now resolve to `/post/:postId`.
 
 ### 3.3 Data Fetching Pattern
 
