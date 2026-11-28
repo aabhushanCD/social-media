@@ -38,6 +38,7 @@ export const createPostRouter = ({ postController, verifyToken }) => {
   );
   router.get(
     "/getSinglePost/:postId",
+    verifyToken,
     asyncHandler(postController.getSinglePost),
   );
   router.get("/myPost", verifyToken, asyncHandler(postController.getMyPosts));
