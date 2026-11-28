@@ -288,7 +288,7 @@ The frontend does not currently read environment variables. API/socket URLs are 
 The repository is configured for:
 
 - **Frontend:** Vercel. `frontend/vercel.json` rewrites all routes to `/` for SPA routing.
-- **Backend:** Render. Build with `npm install && npm run build`; start with `npm start` from `Backend/`.
+- **Backend:** Render. Set the root directory to `Backend/`. Build with `npm ci && npm run build`; `npm start` also runs a prestart build so `dist/index.js` exists even if the host only installs dependencies.
 - **Database:** MongoDB Atlas. Friend-request operations use transactions, so the deployment must be a replica set (Atlas normally is).
 - **Media:** Cloudinary.
 

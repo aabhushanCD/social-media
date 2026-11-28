@@ -15,7 +15,8 @@
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "prestart": "npm run build"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -30,7 +31,8 @@
     "multer": "^2.0.2",
     "nodemailer": "^7.0.10",
     "path": "^0.12.7",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "typescript": "^7.0.2"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -44,7 +46,6 @@
     "nodemon": "^3.1.10",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.15"
   }
 }
