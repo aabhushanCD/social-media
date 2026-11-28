@@ -38,7 +38,7 @@ const Navbar = () => {
   }, []);
 
   return (
-    <nav className="flex items-center justify-between px-6 py-3 bg-gradient-to-r from-blue-100 via-white to-purple-50 shadow-md z-50">
+    <nav className="z-50 flex items-center justify-between bg-white px-6 py-3">
       {/* Left / Logo placeholder */}
       {/* Logo */}
       <div className="">

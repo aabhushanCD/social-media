@@ -20,8 +20,8 @@ const NotificationPage = () => {
   }, []);
 
   return (
-    <div className="min-h-screen   bg-linear-to-r  flex justify-center p-4">
-      <div className="w-full max-w-full">
+    <div className="flex w-full justify-center p-4">
+      <div className="w-full max-w-3xl">
         {/* Header */}
         <div className="mb-6">
           <h1 className="text-2xl font-semibold text-gray-800">

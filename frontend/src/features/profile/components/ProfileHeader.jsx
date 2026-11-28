@@ -5,7 +5,6 @@ import React from "react";
 const ProfileHeader = ({ setIsEdit, currentUser, postlength }) => {
   return (
     <div className="flex flex-col md:flex-row items-center md:items-start gap-8 p-6">
-
       {/* Profile Image */}
       <div className="flex-shrink-0">
         {currentUser.imageUrl ? (
@@ -23,10 +22,8 @@ const ProfileHeader = ({ setIsEdit, currentUser, postlength }) => {
 
       {/* Profile Info */}
       <div className="flex flex-col gap-4 w-full max-w-xl">
-
         {/* Top Section */}
         <div className="flex flex-wrap items-center gap-3">
-
           <span className="text-xl font-semibold text-gray-900">
             {currentUser.name || "User"}
           </span>
@@ -67,11 +64,8 @@ const ProfileHeader = ({ setIsEdit, currentUser, postlength }) => {
 
         {/* Bio Section */}
         <div className="flex flex-col text-sm text-gray-700 gap-1">
-
           {currentUser.bio && (
-            <p className="leading-relaxed">
-              {currentUser.bio}
-            </p>
+            <p className="leading-relaxed">{currentUser.bio}</p>
           )}
 
           {currentUser.website && (
@@ -84,7 +78,6 @@ const ProfileHeader = ({ setIsEdit, currentUser, postlength }) => {
             </a>
           )}
         </div>
-
       </div>
     </div>
   );
