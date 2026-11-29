@@ -1,5 +1,6 @@
 import { withTransaction } from "../../shared/db/with-transaction.js";
 import {
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "../../shared/errors/app-error.js";
@@ -54,6 +55,12 @@ export const createFriendService = ({ friendRepository, userService }) => {
       }
 
       await assertTargetExists(targetId);
+
+      const targetPreferences = await userService.getPreferences(targetId);
+
+      if (!targetPreferences.privacy.allowFriendRequests) {
+        throw new ForbiddenError("This user is not accepting friend requests");
+      }
 
       return withTransaction(async (session) => {
         const state = await friendRepository.getRelationshipState(

@@ -78,7 +78,8 @@ All paths below are relative to `/api`. "Auth" means the `accessToken` cookie is
 | POST | `/auth/register` | No | JSON `{name,email,password}` | 201 `{success,message}` | Password ≥ 8; duplicate email → 400 |
 | POST | `/auth/login` | No | JSON `{email,password}` | 200 `{success,message,user}` + cookie | `user` uses `userId`, not `_id` |
 | POST | `/auth/logout` | Yes | — | 200 `{success,message}` | Clears cookie; does not revoke JWT |
-| GET | `/auth/me` | Yes | — | 200 `{success,user,message}` | Used on app load |
+| GET | `/auth/me` | Yes | — | 200 `{success,user,message}` | Used on app load; returns normalized `preferences` |
+| PUT | `/auth/changePassword` | Yes | JSON `{currentPassword,newPassword}` | 200 `{success,message}` | Verifies current password, hashes the new one (≥ 8), clears the cookie; existing JWTs stay valid until expiry |
 | POST | `/auth/sendPassResetMail` | No | JSON `{email}` | 200 `{success,message}` | Reveals whether email exists; Ethereal only |
 | POST | `/auth/reset/:id/:token` | No | `{newPass}` / `{password}` / raw string | 200 `{success,message}` | 15-minute token; reusable until expiry |
 | POST | `/auth/search` | Yes | JSON `{text}` | 200 `{message,success,users}` | Manual route; duplicate of `/search/users` |
@@ -89,8 +90,8 @@ The same router is mounted twice.
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| GET | `/profile/getUserProfile/:Id` | Yes | path user id | 200 `{success,user,posts,highlights}` | Also `/auth/getUserProfile/:Id` |
-| PUT | `/profile/updateProfile` | Yes | multipart `name?`, `bio?`, `profile?` | 200 `{success,message,user}` | Also `/auth/updateProfile`; at least one field required |
+| GET | `/profile/getUserProfile/:Id` | Yes | path user id | 200 `{success,user,posts,highlights,restricted}` | Also `/auth/getUserProfile/:Id`; `user` is `{_id,name,imageUrl,bio,totalFriends}` (no email); `restricted:true` when the profile is friends-only and the requester is not a friend |
+| PUT | `/profile/updateProfile` | Yes | multipart `name?`, `bio?`, `phoneNumber?`, `address?`, `profile?` | 200 `{success,message,user}` | Also `/auth/updateProfile`; at least one field required; empty `bio`/`address` clears them |
 
 ### 4.3 Highlights (`/api/auth` and `/api/highlight`)
 
@@ -124,7 +125,7 @@ The same router is mounted twice.
 |---|---|---|---|---|---|
 | GET | `/friend/getAllFriends` | Yes | — | 200 `{success,friend:[]}` | Populated `{_id,name,email,imageUrl}` |
 | GET | `/friend/getAllRequest` | Yes | — | 200 `{success,receivedRequest:[]}` | Incoming requests |
-| POST | `/friend/sendRequest/:toId` | Yes | path user id | 200 `{success,message}` | Transaction |
+| POST | `/friend/sendRequest/:toId` | Yes | path user id | 200 `{success,message}` | Transaction; 403 when the target disabled friend requests |
 | POST | `/friend/acceptRequest/:friendId` | Yes | path user id | 200 `{success,message}` | Transaction |
 | GET | `/friend/getAllUsers` | Yes | — | 200 `{success,users:[]}` | Users eligible to add: excludes self, existing friends, pending sent/received requests, and blocked users. Returns `_id`, `name`, `email`, `imageUrl` (path retained for frontend compatibility) |
 
@@ -135,14 +136,15 @@ No endpoints for decline, remove, block, or relationship status.
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
 | GET | `/message/:receiverId` | Yes | path user id | 200 `{success,messages}` | Full history, ascending |
-| POST | `/message/sent/to/:receiverId` | Yes | multipart `text?`, `media?` | 200 `{success,message,newMessage}` | Receiver existence checked; friendship not checked |
+| POST | `/message/sent/to/:receiverId` | Yes | multipart `text?`, `media?` | 200 `{success,message,newMessage}` | Receiver existence checked; 403 when the receiver is friends-only and the sender is not a friend |
 | GET | `/message/all/user` | Yes | — | 200 `{success,users}` | All other users; frontend does not use it |
 
 ### 4.7 Notifications (`/api/notification`)
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| GET | `/notification` | Yes | — | 200 `{success,notifications}` | Newest first; no pagination |
+| GET | `/notification` | Yes | — | 200 `{success,notifications}` | Newest first; no pagination; like/comment preferences are enforced at creation |
+| PATCH | `/notification/read-all` | Yes | — | 200 `{success,modifiedCount}` | Marks all unread notifications read |
 | PATCH | `/notification/read/:id` | Yes | path id | 200 `{success,notification}` | Receiver-scoped |
 | DELETE | `/notification/:id` | Yes | path id | 200 `{success,message}` | Receiver-scoped |
 | DELETE | `/notification/` | Yes | — | 200 `{success,message}` | Clears all for receiver |
@@ -164,6 +166,16 @@ UI currently calls only `GET`.
 | GET | `/call/history` | Yes | — | 200 `{success,calls}` | Latest 25 calls for the current user |
 
 Call lifecycle and media signaling use Socket.IO, documented in §7.
+
+### 4.10 Settings (`/api/settings`)
+
+| Method | Path | Auth | Input | Success response | Notes |
+|---|---|---|---|---|---|
+| GET | `/settings` | Yes | — | 200 `{success,preferences}` | Returns normalized privacy/notification preferences |
+| PATCH | `/settings/privacy` | Yes | JSON `profileVisibility?`, `allowFriendRequests?`, `messagePrivacy?` | 200 `{success,message,user}` | Enums: `public|friends`, `everyone|friends`; unknown fields ignored; at least one field required |
+| PATCH | `/settings/notifications` | Yes | JSON `likes?`, `comments?` | 200 `{success,message,user}` | Booleans only; at least one field required |
+
+Preferences are also included in `/auth/me` and login/register responses via the normalized auth-user mapper. Defaults preserve previous behavior: public profile, friend requests allowed, messages from everyone, likes/comments notifications on.
 
 ## 5. Request Examples
 
@@ -227,7 +239,9 @@ media=<binary>
 | Area | Validation |
 |---|---|
 | ObjectIds | `mongoose.isValidObjectId` via `assertObjectId` |
-| Auth | required fields, password ≥ 8, duplicate email |
+| Auth | required fields, password ≥ 8, duplicate email; change-password verifies current password and rejects unchanged/short new passwords |
+| Profile | name ≤ 80, bio ≤ 50, address ≤ 200, phone 7–15 digits; email is read-only |
+| Settings | privacy enums, boolean toggles, at least one changed field |
 | Post | non-empty content or media |
 | Comment | non-empty text or file |
 | Message | non-empty text or file; receiver exists |

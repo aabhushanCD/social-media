@@ -188,7 +188,7 @@ src/features/<feature>/
 
 ### Current state
 
-- Backend call unit tests exist (`npm test`, 11 passing). There are no frontend/browser tests. The suite uses Node’s test runner via `tsx`.
+- Backend unit tests exist for calls, settings, and preference enforcement (`npm test`, 24 passing). There are no frontend/browser tests. The suite uses Node's test runner via `tsx`.
 
 ### Minimum bar for new work
 

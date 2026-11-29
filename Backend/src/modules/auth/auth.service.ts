@@ -8,6 +8,7 @@ import { assertObjectId } from "../../shared/validation/object-id.js";
 import { mapAuthUser } from "../users/user.mapper.js";
 import { getJwtSecret } from "../../config/env.js";
 import type {
+  ChangePasswordInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
@@ -84,6 +85,43 @@ export const createAuthService = ({ authRepository, authMailer }) => ({
     }
 
     return mapAuthUser(user);
+  },
+
+  async changePassword({
+    userId,
+    currentPassword,
+    newPassword,
+  }: ChangePasswordInput) {
+    if (!currentPassword || !newPassword) {
+      throw new ValidationError("Current and new passwords are required");
+    }
+
+    if (newPassword.length < 8) {
+      throw new ValidationError("Password must be at least 8 characters");
+    }
+
+    if (currentPassword === newPassword) {
+      throw new ValidationError(
+        "New password must differ from the current one",
+      );
+    }
+
+    const user = await authRepository.findByIdWithPassword(userId);
+
+    if (!user) {
+      throw new NotFoundError("User not found");
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+
+    if (!isMatch) {
+      throw new ValidationError("Current password is incorrect");
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await authRepository.updatePassword(userId, hashedPassword);
+
+    return { message: "Password changed. Please log in again." };
   },
 
   async requestPasswordReset(email) {

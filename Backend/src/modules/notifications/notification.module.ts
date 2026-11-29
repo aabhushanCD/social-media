@@ -8,6 +8,7 @@ import { Notification } from "./notification.model.js";
 export const createNotificationModule = ({
   realtime,
   eventBus,
+  userService,
   verifyToken,
 }) => {
   const notificationRepository = createNotificationRepository({
@@ -23,6 +24,7 @@ export const createNotificationModule = ({
   const unsubscribe = registerNotificationSubscribers({
     eventBus,
     notificationService,
+    userService,
   });
 
   return {

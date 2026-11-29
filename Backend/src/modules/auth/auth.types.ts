@@ -25,3 +25,9 @@ export interface ResetPasswordInput {
   token: string;
   newPass?: string;
 }
+
+export interface ChangePasswordInput {
+  userId: string;
+  currentPassword?: string;
+  newPassword?: string;
+}

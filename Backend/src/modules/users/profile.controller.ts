@@ -12,7 +12,7 @@ export const createProfileController = ({ profileService }) => {
   return {
     async getUserProfile(req, res) {
       const Id = assertObjectId(req.params.Id, "user id");
-      const result = await profileService.getUserProfile(Id);
+      const result = await profileService.getUserProfile(getUserId(req), Id);
 
       return res.status(200).json({
         success: true,
@@ -25,6 +25,8 @@ export const createProfileController = ({ profileService }) => {
         userId: getUserId(req),
         name: req.body.name,
         bio: req.body.bio,
+        phoneNumber: req.body.phoneNumber,
+        address: req.body.address,
         file: req.file,
       });
 

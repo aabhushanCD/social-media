@@ -116,7 +116,8 @@ The following work end-to-end on the happy path:
 ### Notifications
 
 - Persisted notifications for post likes and comments.
-- Notification list page and realtime notification events. The realtime popup has a known state bug (see limitations).
+- Real-time notification popup and notification page with live unread badge.
+- All/Unread filters, date groups, mark-as-read, mark-all-read, per-item delete, clear-all, and links to post details.
 
 ### Search
 
@@ -138,17 +139,16 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 |---|---|
 | Post editing | Backend exists, but the post menu hides Edit because no edit UI is implemented |
 | Audio/video calls | Core flow implemented; TURN is required for restrictive networks, call history UI is missing, and real-device/automated testing is pending |
-| Notification read/delete/clear | Backend endpoints exist; the UI does not call them, and the live popup has a state bug |
 | Remove/decline/block friends | Not implemented (block is schema-only) |
 | Post privacy (Public/Friends/Only Me) | Not implemented |
 | Hashtags, mentions, trending posts | Not implemented (the former hard-coded trend panel was removed) |
 | Saved/bookmarked posts | Not implemented (icon only) |
 | Typing indicators, read receipts, online status | Not implemented |
-| Settings | Account page is read-only; Privacy/Security/Notification pages are placeholders |
+| Settings | Account, privacy, security, and notification pages are functional; password change does not revoke other sessions; email change, 2FA, and account deletion are not implemented |
 | Dark mode | CSS tokens exist, but there is no theme toggle |
 | Refresh tokens, email verification, roles/admin | Not implemented |
 | Rate limiting, input sanitization, CSRF protection | Not implemented |
-| Automated tests | Backend call unit tests exist; no frontend/browser/WebRTC tests yet |
+| Automated tests | Backend tests exist for calls, settings, and preference enforcement (24 passing); no frontend/browser/WebRTC tests yet |
 | CI | Configured for backend typecheck/build/test and frontend lint/build |
 
 The full list, including per-feature implementation details and improvement notes, is in [docs/FEATURES.md](docs/FEATURES.md). Known technical debt is tracked in [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md).

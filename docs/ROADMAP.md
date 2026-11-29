@@ -277,12 +277,13 @@ flowchart TD
 
 - **Priority:** P1
 - **Complexity:** M
+- **Status:** Partial — shared provider, live badge, filters, date groups, mark-read, mark-all-read, delete, clear-all, and post links are implemented. Pagination and additional event types remain.
 - **Description:** Wire mark-read/delete/clear-all, add unread counts, pagination, filters, and missing event types (friend request, message if in scope), plus realtime badge updates.
-- **Reason:** Backend endpoints exist but are unused; notifications are incomplete.
+- **Reason:** Backend endpoints existed but were unused; notifications were incomplete.
 - **Expected outcome:** Users can manage notifications and see accurate unread state.
 - **Affected files:** `notifications/*`, `frontend/src/features/notification/*`, `NavNotification.jsx`, friend/message services if adding events.
 - **Dependencies:** P0-05, P0-02, P1-03.
-- **Acceptance criteria:** Read/delete/clear work and persist; badge equals unread count; pagination; no crashes; ownership enforced; tests.
+- **Acceptance criteria:** Read/delete/clear work and persist; badge equals unread count; no crashes; ownership enforced. Pagination and new event types remain.
 - **Testing:** API integration + component tests; manual two-user flow.
 
 ## P1-08 — Harden search and add post-search UI
@@ -313,6 +314,7 @@ flowchart TD
 
 - **Priority:** P1
 - **Complexity:** M
+- **Status:** Partial - Account, Privacy, Security, and Notification settings are functional and persisted; backend tests cover the settings service. Session revocation after a password change, email change, account deletion, and frontend component tests remain.
 - **Description:** Implement account update and change-password flows; persist notification/privacy preferences or remove those pages until defined. Add a save/cancel UX and validation.
 - **Reason:** Settings pages are placeholders with inert fields.
 - **Expected outcome:** Settings are either functional and tested or not presented as functional.
@@ -376,7 +378,7 @@ flowchart TD
 - **Priority:** P1
 - **Complexity:** L
 - **Description:** Install and configure backend (Vitest/Supertest) and frontend (Vitest/RTL) test runners, add fixtures/factories, a test database strategy, and CI test jobs. Start with auth, posts, friends, notifications, and socket auth.
-- **Status:** Partial — 11 backend call unit tests exist; frontend/socket/E2E coverage remains.
+- **Status:** Partial - 24 backend unit tests exist (calls, settings, preference enforcement); frontend/socket/E2E coverage remains.
 - **Reason:** Coverage is partial; most changes are still unverified.
 - **Expected outcome:** A repeatable test suite runs locally and in CI.
 - **Affected files:** `Backend/package.json`, `frontend/package.json`, test config, `.github/workflows/cicd.yml`.

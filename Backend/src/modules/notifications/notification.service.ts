@@ -24,6 +24,11 @@ export const createNotificationService = ({
     return notification;
   },
 
+  async markAllRead(receiverId) {
+    const result = await notificationRepository.markAllRead(receiverId);
+    return { modifiedCount: result.modifiedCount ?? 0 };
+  },
+
   async delete({ notificationId, receiverId }) {
     assertObjectId(notificationId, "notification id");
     const notification = await notificationRepository.deleteOne(

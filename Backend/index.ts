@@ -17,6 +17,7 @@ import { createMessageModule } from "./src/modules/messages/message.module.js";
 import { createNotificationModule } from "./src/modules/notifications/notification.module.js";
 import { createCallModule } from "./src/modules/calls/call.module.js";
 import { createProfileModule } from "./src/modules/users/profile.module.js";
+import { createSettingsModule } from "./src/modules/settings/settings.module.js";
 import { createSearchModule } from "./src/modules/search/search.module.js";
 import { createMediaService } from "./src/shared/media/media.service.js";
 import { createEventBus } from "./src/shared/events/event-bus.js";
@@ -63,6 +64,7 @@ const postModule = createPostModule({
 const notificationModule = createNotificationModule({
   realtime,
   eventBus,
+  userService,
   verifyToken,
 });
 const callModule = createCallModule({
@@ -74,6 +76,7 @@ const callModule = createCallModule({
 });
 const messageModule = createMessageModule({
   userService,
+  friendService: friendModule.service,
   mediaService,
   realtime,
   verifyToken,
@@ -83,6 +86,10 @@ const profileModule = createProfileModule({
   postService: postModule.postService,
   friendService: friendModule.service,
   mediaService,
+  verifyToken,
+});
+const settingsModule = createSettingsModule({
+  userRepository,
   verifyToken,
 });
 const searchModule = createSearchModule({
@@ -101,6 +108,7 @@ app.use("/api/friend", friendModule.router);
 app.use("/api/message", messageModule.router);
 app.use("/api/notification", notificationModule.router);
 app.use("/api/call", callModule.router);
+app.use("/api/settings", settingsModule.router);
 app.use("/api/search", searchModule.router);
 app.post(
   "/api/auth/search",

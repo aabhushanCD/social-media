@@ -111,19 +111,19 @@
 - **Implementation:** `OtherProfile.jsx` calls `getUserProfile(Id)`; backend `profile.service.ts` loads user, posts by creator, friend count, maps highlights.
 - **API:** `GET /api/profile/getUserProfile/:Id` (auth). Also mounted at `/api/auth/getUserProfile/:Id`.
 - **Database:** `User`, `Post`, `Friend`.
-- **Limitations:** No friend-request/message actions; `website` is read by UI but not stored on User; no privacy filtering; friend count loads the full friend array to count.
+- **Limitations:** No friend-request/message actions; `website` is read by UI but not stored on User; friend count loads the full friend array to count; friends-only profiles return a restricted payload (`restricted: true`, no posts/highlights) instead of a 403.
 - **Missing:** Friend action buttons, mutual friends, block/report.
 - **Improvements:** Add `website` or remove the UI branch; add relationship state to the response.
 
 ### 2.3 Edit Profile — Status 2
 
-- **Description:** Update name, bio, and avatar.
-- **Implementation:** `EditProfile.jsx` builds multipart form; `profile.service.ts` validates "something changed", uploads avatar, updates name/bio, returns mapped auth user; context is updated.
+- **Description:** Update name, bio, avatar, phone number, and address.
+- **Implementation:** `EditProfile.jsx` builds multipart form; `profile.service.ts` validates fields, uploads avatar, updates name/bio/phone/address, returns mapped auth user; context is updated.
 - **API:** `PUT /api/auth/updateProfile` (also `/api/profile/updateProfile`) (auth, multipart field `profile`).
 - **Database:** `User`.
-- **Limitations:** Cannot clear a bio/name (truthiness check); no field length validation client/server beyond schema; old avatar remains in Cloudinary; no email/phone/address editing; error handling uses `error.message` instead of server message.
-- **Missing:** Avatar removal, field-level validation, cache invalidation.
-- **Improvements:** Allow explicit empty values or null, delete replaced avatar, return a normalized user DTO.
+- **Limitations:** Name cannot be cleared; old avatar remains in Cloudinary; no email editing (needs verification); error handling in the old edit modal uses `error.message` instead of the server message.
+- **Missing:** Avatar removal, cache invalidation.
+- **Improvements:** Delete replaced avatar, return a fully normalized user DTO, migrate email change to a verified flow.
 
 ### 2.4 Highlights — Status 2
 
@@ -135,20 +135,20 @@
 - **Missing:** Delete/edit, video type detection, empty-state 200 response.
 - **Improvements:** Add delete/edit endpoints, derive type from media, migrate typo, return `[]` instead of 404.
 
-### 2.5 Settings Pages — Status 3
+### 2.5 Settings Pages — Status 1
 
-- **Description:** Sidebar with Account, Privacy, Security, Notification.
-- **Implementation:** `SettingLayout.jsx` + `ASidebar.jsx`; `Account.jsx` displays name/email/bio and password fields; the other three pages are literal `<div>Privacy</div>`, `<div>Security</div>`, `<div>Notification</div>`.
-- **API:** None.
-- **Database:** Read-only display from auth context.
-- **Limitations:** No save handlers; password fields are inert; no preference persistence.
-- **Missing:** Everything behind the settings UI.
-- **Improvements:** Either implement account/password/preferences endpoints or hide/remove the pages until ready.
+- **Description:** Responsive settings shell with Account, Privacy, Security, and Notification sections.
+- **Implementation:** `SettingLayout.jsx` + `ASidebar.jsx` (sticky header, desktop sidebar, mobile tabs); `Account.jsx` edits name/bio/phone/address/avatar; `Security.jsx` changes the password; `Privacy.jsx` edits profile visibility, friend requests, and message privacy; `Notification.jsx` toggles like/comment notifications. Shared pieces live in `SettingsUI.jsx`; API calls in `settings.service.js`.
+- **API:** `PUT /api/profile/updateProfile`, `PUT /api/auth/changePassword`, `GET /api/settings`, `PATCH /api/settings/privacy`, `PATCH /api/settings/notifications`.
+- **Database:** `User`, `User.preferences`.
+- **Limitations:** Password change signs out only the current browser; other JWTs remain valid until expiry (P0-04). No email change, 2FA, session/device list, account deletion, or data export. Preferences cover only enforceable in-app behavior.
+- **Missing:** Session revocation, email verification flow, account deletion/export.
+- **Improvements:** Add token versioning and a session store; expand notification types when friend/message/call notifications are persisted.
 
-### 2.6 Cover Photo, Phone, Address — Status 6 / 4
+### 2.6 Cover Photo, Phone, Address — Status 6 / 1
 
-- **Reality:** `User` stores `phoneNumber` and `address`; there is no cover-photo field, no UI to edit phone/address, and no endpoint that updates them.
-- **Improvement:** Add fields/UI only if product needs them; otherwise remove unused schema fields.
+- **Reality:** `User` stores `phoneNumber` and `address`; both are now editable from Settings → Account. There is no cover-photo field.
+- **Improvement:** Add a cover photo only if the product needs it.
 
 ---
 
@@ -290,7 +290,7 @@
 - **Implementation:** `AddFriendCart.jsx` → `sendRequest`; `friend.service.ts` validates target, self, relationship state; transaction adds to actor `sentRequest` and target `receivedRequest` with upserts.
 - **API:** `POST /api/friend/sendRequest/:toId` (auth).
 - **Database:** `Friend`.
-- **Limitations:** Requires MongoDB transactions (replica set); no notification; the card shows a local "Request sent" state, but other tabs/lists are not synchronized; no rate limit; target existence check excludes password but returns minimal user.
+- **Limitations:** Requires MongoDB transactions (replica set); no notification; the card shows a local "Request sent" state, but other tabs/lists are not synchronized; no rate limit; target existence check excludes password but returns minimal user; returns 403 when the target disabled friend requests.
 - **Improvement:** Emit a friend-request event/notification, update the card state, make the request idempotent.
 
 ### 4.2 Accept Friend Request — Status 1
@@ -346,7 +346,7 @@
 - **Implementation:** `Messanger.jsx` lists friends; `ChatBox.jsx` loads history and appends socket messages; `ChatInputs.jsx` sends multipart; backend validates receiver and content, uploads media, persists, emits realtime.
 - **API:** `GET /api/message/:receiverId`, `POST /api/message/sent/to/:receiverId` (auth, multipart `text`, `media`).
 - **Database:** `Messenger`.
-- **Limitations:** Any user can message any user; no pagination (full history); no unread/read state; no message edit/delete; no typing; sender relies on socket echo; no retry/offline queue; `media` stores only a URL (not publicId/type), so deletion/cleanup is impossible.
+- **Limitations:** Messaging is open unless the receiver sets `messagePrivacy` to friends-only, in which case non-friends get 403; no pagination (full history); no unread/read state; no message edit/delete; no typing; sender relies on socket echo; no retry/offline queue; `media` stores only a URL (not publicId/type), so deletion/cleanup is impossible.
 - **Missing:** Conversation model, read receipts, unread counts, pagination, message deletion, attachments beyond a single file.
 - **Improvements:** Add conversation/participant model, cursor pagination, recipient policy, local append + socket dedupe.
 
@@ -403,31 +403,31 @@
 
 ### 6.1 Like/Comment Notifications — Status 1
 
-- **Implementation:** `notification.subscribers.ts` listens for `post.liked` and `comment.created`, skips self-actions, calls `notificationService.notify`, which persists and emits.
-- **Database:** `Notification` (`type: liked|comment`, sender, receiver, post, comment, message, isRead).
+- **Implementation:** `notification.subscribers.ts` listens for `post.liked` and `comment.created`, skips self-actions, checks the receiver's `preferences.notifications`, calls `notificationService.notify`, which persists and emits.
+- **Database:** `Notification` (`type: liked|comment`, sender, receiver, post, comment, message, isRead); preference lookup through `User.preferences.notifications`.
 - **Limitations:** No friend-request/message/call notifications; `shared`/`newPost` enum values are unused; no deduplication/grouping; no retention policy.
 - **Improvement:** Add friend/message events, grouping, dedupe windows.
 
-### 6.2 Realtime Notification Popup — Status 5
+### 6.2 Realtime Notification Popup — Status 1
 
-- **Implementation:** `NavNotification.jsx` fetches once, toggles a popup, and renders `Notification.jsx`; `Notification.jsx` subscribes to `notification` and `newMessageNotify`.
-- **Confirmed bug:** On a notification event it calls `setNotificationData(true)` and then `setNotificationData(prev => [data, ...prev])`. Because the state is an array, the first call makes it a boolean, and the updater throws when spreading it.
-- **Also:** `setNewMessageNotification` is not passed by `NavNotification`, so `newMessageNotify` throws; the badge only reflects the initial fetch; subscriptions exist only while the popup is open; cleanup removes only `notification`.
-- **Improvement:** Keep the array state, prepend with a functional update only, lift the socket subscription to the provider, compute unread from `isRead`, pass all required setters.
+- **Implementation:** `NotificationsProvider.jsx` owns the shared notification list and one socket subscription. `NavNotification.jsx` renders the bell, live unread badge, popup, and outside-click handling. `Notification.jsx` renders All/Unread tabs, structured rows, mark-all-read, per-item delete, and `View all`.
+- **Behavior:** Real-time events prepend once, the badge updates even when the popup is closed, and the popup survives page changes.
+- **Limitations:** No pagination; popup list is capped by scroll height.
+- **Improvement:** Add pagination and grouped events.
 
 ### 6.3 Notification Page — Status 1
 
-- **Implementation:** `NotificationPage.jsx` fetches all notifications and renders sender, type, message, time, unread highlight.
-- **API:** `GET /api/notification` (auth).
-- **Limitations:** No pagination, filters, mark-read, delete, or realtime updates; type rendering only distinguishes liked vs everything else as "commented".
-- **Improvement:** Add actions, pagination, filters, realtime updates.
+- **Implementation:** `NotificationPage.jsx` uses the shared provider, All/Unread filters, date groups (Today/Yesterday/Earlier), loading/error/empty states, mark-all-read, per-item delete, clear-all confirmation, and links to post details.
+- **API:** `GET /api/notification`, `PATCH /api/notification/read-all`, `PATCH /api/notification/read/:id`, `DELETE /api/notification/:id`, `DELETE /api/notification/` (auth).
+- **Limitations:** No pagination; no grouping of repeated like/comment events.
+- **Improvement:** Add pagination and grouped notifications.
 
-### 6.4 Mark Read / Delete / Clear All — Status 4
+### 6.4 Mark Read / Delete / Clear All — Status 1
 
-- **Implementation:** Backend endpoints exist and enforce receiver ownership.
-- **API:** `PATCH /api/notification/read/:id`, `DELETE /api/notification/:id`, `DELETE /api/notification/` (auth).
-- **UI:** None of these are called. The initial badge also ignores `isRead`.
-- **Improvement:** Wire the UI, add optimistic updates, compute unread count.
+- **Implementation:** Shared provider actions call the APIs and update local state; page and popup stay consistent. `PATCH /read-all` is added for efficient bulk marking.
+- **API:** `PATCH /api/notification/read-all`, `PATCH /api/notification/read/:id`, `DELETE /api/notification/:id`, `DELETE /api/notification/` (auth).
+- **UI:** Popup and page both expose actions; unread count is derived from `isRead`.
+- **Improvement:** Add optimistic updates for delete/clear and pagination.
 
 ### 6.5 Grouped Notifications — Status 6
 
@@ -507,7 +507,7 @@
 
 ### 9.1 Automated Tests — Status 6
 
-- Backend call unit tests exist (`npm test`, 11 passing). There are no frontend component or browser/WebRTC tests; the CI workflow now runs backend typecheck/build/test and frontend lint/build.
+- Backend unit tests exist for calls, settings, and preference enforcement (`npm test`, 24 passing). There are no frontend component or browser/WebRTC tests; the CI workflow now runs backend typecheck/build/test and frontend lint/build.
 - **Improvement:** Add Vitest + Supertest for API/service tests and React Testing Library for critical UI; start with auth, posts, friends, notifications, and socket auth.
 
 ### 9.2 CI — Status 1
@@ -567,8 +567,8 @@
 | **1 Fully implemented (basic)** | Register, login, session guard, create post, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
 | **2 Partial** | Logout, password reset, edit profile, highlights, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs |
 | **3 UI only** | Settings privacy/security/notification pages, bookmarks icon, dark mode, group tabs |
-| **4 API only** | Post edit backend, post search, notification read/delete/clear, block field |
-| **5 Broken/inconsistent** | Notification popup, settings forms, branding/metadata |
+| **4 API only** | Post edit backend, post search, block field |
+| **5 Broken/inconsistent** | Settings forms, branding/metadata |
 | **6 Not implemented** | Refresh tokens, email verification, roles, rate limiting/sanitization, privacy, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, tests, observability, jobs, migrations |
 | **7 Redundant** | Unused socket module, duplicate skeletons, dead friend service, unused dependencies, duplicate mounts/endpoints |
 
@@ -628,7 +628,7 @@ flowchart TD
 | Online/offline status | Not implemented (fake dot) |
 | Video calls | Implemented for one-to-one friend calls; TURN/history/device selection/testing still pending |
 | Real-time notifications for friend requests/messages/calls | Likes/comments persisted; messages transient; friend/call absent |
-| Mark notifications read/unread | Backend endpoints exist; UI does not call them |
+| Mark notifications read/unread | Implemented in the popup and page |
 | Grouped notifications | Not implemented |
 | Search posts/hashtags with filters | User search only; post search API has no UI; no hashtags |
 | Skeleton loaders for posts/comments/chat | Post skeleton only |

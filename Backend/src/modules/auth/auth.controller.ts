@@ -50,6 +50,24 @@ export const createAuthController = ({ authService }) => {
       });
     },
 
+    async changePassword(req, res) {
+      const result = await authService.changePassword({
+        userId: getUserId(req),
+        currentPassword: req.body.currentPassword,
+        newPassword: req.body.newPassword,
+      });
+
+      res.cookie("accessToken", "", {
+        ...cookieOptions(),
+        maxAge: 0,
+      });
+
+      return res.status(200).json({
+        success: true,
+        ...result,
+      });
+    },
+
     async me(req, res) {
       const user = await authService.getCurrentUser(getUserId(req));
 

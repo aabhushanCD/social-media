@@ -13,6 +13,11 @@ export const createNotificationRouter = ({
     asyncHandler(notificationController.getNotifications),
   );
   router.patch(
+    "/read-all",
+    verifyToken,
+    asyncHandler(notificationController.markAllAsRead),
+  );
+  router.patch(
     "/read/:id",
     verifyToken,
     asyncHandler(notificationController.markAsRead),
