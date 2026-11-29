@@ -1,4 +1,5 @@
 import {
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from "../../shared/errors/app-error.js";
@@ -8,6 +9,7 @@ import type { SendMessageInput } from "./message.types.js";
 export const createMessageService = ({
   messageRepository,
   userService,
+  friendService,
   mediaService,
   realtime,
 }) => ({
@@ -22,6 +24,18 @@ export const createMessageService = ({
 
     if (!receiver) {
       throw new NotFoundError("User is not available");
+    }
+
+    const receiverPreferences = await userService.getPreferences(receiverId);
+
+    if (receiverPreferences.privacy.messagePrivacy === "friends") {
+      const areFriends = await friendService.areFriends(userId, receiverId);
+
+      if (!areFriends) {
+        throw new ForbiddenError(
+          "This user only accepts messages from friends",
+        );
+      }
     }
 
     let media = null;

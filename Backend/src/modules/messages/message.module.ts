@@ -6,6 +6,7 @@ import { Messenger } from "./message.model.js";
 
 export const createMessageModule = ({
   userService,
+  friendService,
   mediaService,
   realtime,
   verifyToken,
@@ -16,6 +17,7 @@ export const createMessageModule = ({
   const messageService = createMessageService({
     messageRepository,
     userService,
+    friendService,
     mediaService,
     realtime,
   });

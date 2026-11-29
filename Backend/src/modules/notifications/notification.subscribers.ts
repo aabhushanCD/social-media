@@ -7,26 +7,41 @@ import type {
 export const registerNotificationSubscribers = ({
   eventBus,
   notificationService,
+  userService,
 }) => {
-  const onPostLiked = ({ actorId, post }: PostLikedEvent) => {
+  const isEnabled = async (receiverId, key) => {
+    try {
+      const preferences = await userService.getPreferences(receiverId);
+      return preferences.notifications[key] !== false;
+    } catch {
+      // Notification preference lookup must never break the post action.
+      return true;
+    }
+  };
+
+  const onPostLiked = async ({ actorId, post }: PostLikedEvent) => {
     if (String(post.creatorId) === String(actorId)) {
       return;
     }
 
-    notificationService
-      .notify({
+    if (!(await isEnabled(post.creatorId, "likes"))) {
+      return;
+    }
+
+    try {
+      await notificationService.notify({
         type: "liked",
         senderId: actorId,
         receiverId: post.creatorId,
         postId: post._id,
         message: "Liked your post ❤️",
-      })
-      .catch((error) => {
-        console.error("Failed to create like notification:", error);
       });
+    } catch (error) {
+      console.error("Failed to create like notification:", error);
+    }
   };
 
-  const onCommentCreated = ({
+  const onCommentCreated = async ({
     actorId,
     post,
     commentId,
@@ -35,18 +50,22 @@ export const registerNotificationSubscribers = ({
       return;
     }
 
-    notificationService
-      .notify({
+    if (!(await isEnabled(post.creatorId, "comments"))) {
+      return;
+    }
+
+    try {
+      await notificationService.notify({
         type: "comment",
         senderId: actorId,
         receiverId: post.creatorId,
         postId: post._id,
         commentId,
         message: "Comments on your post",
-      })
-      .catch((error) => {
-        console.error("Failed to create comment notification:", error);
       });
+    } catch (error) {
+      console.error("Failed to create comment notification:", error);
+    }
   };
 
   const onPostDeleted = ({ postId }: PostDeletedEvent) => {

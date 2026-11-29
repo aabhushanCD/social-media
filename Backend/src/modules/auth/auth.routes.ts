@@ -8,6 +8,11 @@ export const createAuthRouter = ({ authController, verifyToken }) => {
   router.post("/register", asyncHandler(authController.register));
   router.post("/logout", verifyToken, asyncHandler(authController.logout));
   router.get("/me", verifyToken, asyncHandler(authController.me));
+  router.put(
+    "/changePassword",
+    verifyToken,
+    asyncHandler(authController.changePassword),
+  );
   router.post(
     "/sendPassResetMail",
     asyncHandler(authController.sendPassResetMail),

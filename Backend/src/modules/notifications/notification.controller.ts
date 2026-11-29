@@ -23,6 +23,15 @@ export const createNotificationController = ({ notificationService }) => {
       return res.status(200).json({ success: true, notification });
     },
 
+    async markAllAsRead(req, res) {
+      const result = await notificationService.markAllRead(getUserId(req));
+
+      return res.status(200).json({
+        success: true,
+        ...result,
+      });
+    },
+
     async deleteNotification(req, res) {
       await notificationService.delete({
         notificationId: req.params.id,

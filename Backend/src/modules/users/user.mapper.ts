@@ -1,3 +1,5 @@
+import { normalizePreferences } from "./user.preferences.js";
+
 export const mapAuthUser = (user) => ({
   userId: user?._id,
   email: user?.email,
@@ -5,14 +7,13 @@ export const mapAuthUser = (user) => ({
   imageUrl: user?.imageUrl,
   phoneNumber: user?.phoneNumber,
   address: user?.address,
-  preferences: user?.preferences,
+  preferences: normalizePreferences(user?.preferences),
   bio: user?.bio,
 });
 
 export const mapProfileUser = (user, totalFriends = 0) => ({
   _id: user?._id,
   name: user?.name || "",
-  email: user?.email || "",
   imageUrl: user?.imageUrl || "",
   bio: user?.bio || "",
   totalFriends,

@@ -21,6 +21,13 @@ export const createNotificationRepository = ({ NotificationModel }) => ({
       { _id: notificationId, receiverId },
       { isRead: true },
       { new: true },
+    ).populate("senderId", "name imageUrl");
+  },
+
+  async markAllRead(receiverId) {
+    return NotificationModel.updateMany(
+      { receiverId, isRead: false },
+      { $set: { isRead: true } },
     );
   },
 

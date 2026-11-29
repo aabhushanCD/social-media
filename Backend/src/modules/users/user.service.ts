@@ -1,3 +1,5 @@
+import { normalizePreferences } from "./user.preferences.js";
+
 export const createUserService = ({ userRepository }) => ({
   async getById(userId, options) {
     return userRepository.findById(userId, options);
@@ -17,5 +19,10 @@ export const createUserService = ({ userRepository }) => ({
 
   async searchUsers(text, excludeId) {
     return userRepository.searchByName(text, excludeId);
+  },
+
+  async getPreferences(userId) {
+    const user = await userRepository.findPreferencesById(userId);
+    return normalizePreferences(user?.preferences);
   },
 });

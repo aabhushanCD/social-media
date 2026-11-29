@@ -9,6 +9,8 @@ export interface ProfileUpdateInput {
   userId: string;
   name?: string;
   bio?: string;
+  phoneNumber?: string | number;
+  address?: string;
   file?: Express.Multer.File;
 }
 

@@ -2,7 +2,7 @@ import type { ClientSession } from "mongoose";
 import type { SessionOptions } from "../../shared/types/mongo.js";
 
 const PROFILE_FIELDS =
-  "name email imageUrl bio highlight.post highlight.meidaIndex highlight.memo highlight.type";
+  "name imageUrl bio preferences.privacy.profileVisibility highlight.post highlight.meidaIndex highlight.memo highlight.type";
 const AUTH_USER_FIELDS =
   "name email phoneNumber imageUrl address preferences bio";
 
@@ -69,6 +69,20 @@ export const createUserRepository = ({ UserModel }) => {
 
     async create({ name, email, password }) {
       return UserModel.create({ name, email, password });
+    },
+
+    async findPreferencesById(userId) {
+      return UserModel.findById(userId).select("preferences").lean();
+    },
+
+    async updatePreferences(userId, preferences) {
+      return UserModel.findByIdAndUpdate(
+        userId,
+        { $set: { preferences } },
+        { new: true },
+      )
+        .select("-password")
+        .lean();
     },
 
     async updateProfile(userId, updates) {

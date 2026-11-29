@@ -7,6 +7,10 @@ export const createAuthRepository = ({ UserModel }) => ({
     return UserModel.findById(userId).select("-password").lean();
   },
 
+  async findByIdWithPassword(userId) {
+    return UserModel.findById(userId).select("_id password").lean();
+  },
+
   async create({ name, email, password }) {
     return UserModel.create({ name, email, password });
   },

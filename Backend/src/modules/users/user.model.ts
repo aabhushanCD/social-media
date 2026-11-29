@@ -1,5 +1,31 @@
 import mongoose from "mongoose";
 
+const preferencesSchema = new mongoose.Schema(
+  {
+    privacy: {
+      profileVisibility: {
+        type: String,
+        enum: ["public", "friends"],
+        default: "public",
+      },
+      allowFriendRequests: {
+        type: Boolean,
+        default: true,
+      },
+      messagePrivacy: {
+        type: String,
+        enum: ["everyone", "friends"],
+        default: "everyone",
+      },
+    },
+    notifications: {
+      likes: { type: Boolean, default: true },
+      comments: { type: Boolean, default: true },
+    },
+  },
+  { _id: false },
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -50,7 +76,10 @@ const userSchema = new mongoose.Schema(
         },
       },
     ],
-    preferences: {},
+    preferences: {
+      type: preferencesSchema,
+      default: () => ({}),
+    },
   },
   { timestamps: true },
 );

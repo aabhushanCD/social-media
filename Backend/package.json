@@ -7,7 +7,7 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/call.registry.test.ts tests/call.validation.test.ts tests/call.service.test.ts",
+    "test": "node --import tsx --test tests/call.registry.test.ts tests/call.validation.test.ts tests/call.service.test.ts tests/settings.service.test.ts tests/settings.enforcement.test.ts",
     "dev": "tsx watch index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
