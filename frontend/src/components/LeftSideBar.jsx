@@ -109,7 +109,7 @@ const LeftSideBar = () => {
 
       <div className="mt-auto border-t border-gray-100 pt-3">
         <Link
-          to="/setting"
+          to="/setting/account"
           aria-current={settingsActive ? "page" : undefined}
           className={navClassName(settingsActive)}
         >

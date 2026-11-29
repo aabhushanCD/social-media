@@ -20,17 +20,34 @@ export const mapProfileUser = (user, totalFriends = 0) => ({
   totalFriends,
 });
 
-export const mapHighlight = (highlight) => {
+type HighlightSource = {
+  _id?: unknown;
+  post?: {
+    _id?: unknown;
+    content?: string;
+    media?: Array<{ url?: string; thumbnail?: string; type?: string }>;
+  } | null;
+  meidaIndex?: number;
+  memo?: string;
+  type?: string;
+};
+
+export const mapHighlight = (highlight: HighlightSource) => {
   const post = highlight?.post;
-  const media = post?.media?.[highlight?.meidaIndex];
+  const mediaIndex = Number(highlight?.meidaIndex ?? 0);
+  const media = post?.media?.[mediaIndex];
 
   return {
+    id: highlight?._id ? String(highlight._id) : null,
     postId: post?._id || null,
     caption: post?.content || "",
     mediaUrl: media?.url || null,
+    thumbnail: media?.thumbnail || null,
+    mediaType: media?.type || highlight?.type || "image",
     memo: highlight?.memo || "",
     type: media?.type || highlight?.type || "image",
   };
 };
 
-export const mapHighlights = (highlights = []) => highlights.map(mapHighlight);
+export const mapHighlights = (highlights: HighlightSource[] = []) =>
+  highlights.map(mapHighlight);

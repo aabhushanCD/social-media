@@ -5,6 +5,8 @@ import { Navigate, useParams } from "react-router-dom";
 import { useAuth } from "@/features/auth/authContext";
 
 import { getUserProfile } from "./profile.service";
+import HighlightRow from "./components/HighlightRow";
+import HighlightViewer from "./components/HighlightViewer";
 import ProfileHeader from "./components/ProfileHeader";
 import ProfileTabs from "./components/ProfileTabs";
 import ProfilePostsGrid from "./components/ProfilePostsGrid";
@@ -19,6 +21,8 @@ const OtherProfile = () => {
     highlights: [],
     restricted: false,
   });
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState(0);
 
   const isOwnProfile =
     Boolean(currentUser?.userId) && String(currentUser.userId) === String(Id);
@@ -70,43 +74,21 @@ const OtherProfile = () => {
         </section>
       ) : (
         <>
-          {highlights?.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Highlights
-                </h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-                  {highlights.length}
-                </span>
-              </div>
+          <HighlightRow
+            highlights={highlights}
+            onOpen={(index) => {
+              setViewerIndex(index);
+              setViewerOpen(true);
+            }}
+          />
 
-              <div className="flex gap-4 overflow-x-auto pb-1">
-                {highlights.map((highlight, index) => (
-                  <div
-                    key={`${highlight.postId}-${index}`}
-                    className="flex flex-shrink-0 flex-col items-center gap-1"
-                  >
-                    {highlight.mediaUrl ? (
-                      <img
-                        src={highlight.mediaUrl}
-                        alt={highlight.memo || "Highlight"}
-                        className="h-20 w-20 rounded-full border-2 border-slate-200 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                        ?
-                      </div>
-                    )}
-
-                    <span className="max-w-[80px] truncate text-center text-xs text-slate-600">
-                      {highlight.memo}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <HighlightViewer
+            open={viewerOpen}
+            onOpenChange={setViewerOpen}
+            highlights={highlights}
+            initialIndex={viewerIndex}
+            user={user}
+          />
 
           <ProfileTabs />
 

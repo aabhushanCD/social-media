@@ -4,6 +4,7 @@ import PostContainer from "../features/post/PostContainer";
 import PostCreateSmall from "../features/post/components/PostSmallCreate";
 
 import { useAuth } from "@/features/auth/authContext";
+import { DEFAULT_POST_VISIBILITY } from "@/features/post/post.privacy";
 import { getPostPagenation } from "@/features/post/postService";
 
 import PostSkeleton from "./Skeletons/PostSkeleton";
@@ -21,6 +22,7 @@ const Home = () => {
   const [form, setForm] = useState({
     content: "",
     files: [],
+    visibility: DEFAULT_POST_VISIBILITY,
   });
 
   const [page, setPage] = useState(1);

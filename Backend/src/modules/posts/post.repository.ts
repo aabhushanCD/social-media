@@ -19,12 +19,12 @@ export const createPostRepository = ({ PostModel }) => {
       return post;
     },
 
-    async countAll() {
-      return PostModel.countDocuments();
+    async countVisible(filter = {}) {
+      return PostModel.countDocuments(filter);
     },
 
-    async findFeed({ skip, limit }) {
-      return PostModel.find()
+    async findFeed({ skip, limit, filter = {} }) {
+      return PostModel.find(filter)
         .populate("creatorId", "imageUrl name")
         .skip(skip)
         .limit(limit)
@@ -43,8 +43,8 @@ export const createPostRepository = ({ PostModel }) => {
       return PostModel.find({ creatorId }).sort({ createdAt: -1 });
     },
 
-    async findByCreatorLean(creatorId) {
-      return PostModel.find({ creatorId }).lean();
+    async findByCreatorLean(creatorId, filter = {}) {
+      return PostModel.find({ creatorId, ...filter }).lean();
     },
 
     async deleteById(postId, { session }: SessionOptions = {}) {
@@ -106,9 +106,13 @@ export const createPostRepository = ({ PostModel }) => {
       return { total, users };
     },
 
-    async search(text) {
+    async search(text, filter = {}) {
+      const hasFilter = Object.keys(filter).length > 0;
+
       return PostModel.find(
-        { $text: { $search: text } },
+        hasFilter
+          ? { $and: [filter, { $text: { $search: text } }] }
+          : { $text: { $search: text } },
         { score: { $meta: "textScore" } },
       )
         .sort({ score: { $meta: "textScore" } })

@@ -138,5 +138,13 @@ export const createFriendRepository = ({ FriendModel }) => {
 
       return document?.allFriends?.length ?? 0;
     },
+
+    async listFriendIds(userId) {
+      const document = await FriendModel.findOne({ userId })
+        .select("allFriends")
+        .lean();
+
+      return asIdStrings(document?.allFriends);
+    },
   };
 };

@@ -1,7 +1,9 @@
 import React from "react";
 
-const PostContent = ({ post, onOpenPost }) => {
+const PostContent = ({ post, onOpenPost, mediaLayout = "grid" }) => {
   const mediaCount = post.media?.length || 0;
+  const isStacked = mediaLayout === "stacked";
+  const singleColumn = isStacked || mediaCount === 1;
 
   const handleKeyDown = (event) => {
     if (!onOpenPost || event.target !== event.currentTarget) {
@@ -35,13 +37,9 @@ const PostContent = ({ post, onOpenPost }) => {
       {/* Media Section */}
       {mediaCount > 0 && (
         <div
-          className={`grid gap-1 px-2 pb-2 ${
-            mediaCount === 1
-              ? "grid-cols-1"
-              : mediaCount === 2
-                ? "grid-cols-2"
-                : "grid-cols-2"
-          }`}
+          className={`grid px-2 pb-2 ${
+            isStacked ? "gap-2" : "gap-1"
+          } ${singleColumn ? "grid-cols-1" : "grid-cols-2"}`}
         >
           {post.media.map((media, index) => (
             <div
@@ -57,7 +55,11 @@ const PostContent = ({ post, onOpenPost }) => {
                 <img
                   src={media.url}
                   alt="Post media"
-                  className="max-h-[420px] h-full w-full object-cover transition duration-300 hover:scale-105"
+                  className={
+                    isStacked
+                      ? "max-h-[70vh] w-full rounded-lg object-contain"
+                      : "max-h-[420px] h-full w-full object-cover transition duration-300 hover:scale-105"
+                  }
                 />
               )}
 
@@ -65,7 +67,11 @@ const PostContent = ({ post, onOpenPost }) => {
                 <video
                   src={media.url}
                   controls
-                  className="max-h-[420px] w-full rounded-lg object-cover"
+                  className={`w-full rounded-lg ${
+                    isStacked
+                      ? "max-h-[70vh] object-contain"
+                      : "max-h-[420px] object-cover"
+                  }`}
                 />
               )}
 

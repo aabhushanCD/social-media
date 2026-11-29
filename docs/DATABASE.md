@@ -94,6 +94,7 @@ File: `Backend/src/modules/posts/post.model.ts`
 | `_id` | ObjectId | auto | |
 | `creatorId` | ObjectId ref `User` | **not required** | Orphan possible; populated in feed, raw in create/myPost |
 | `content` | String | optional | No max length; text index |
+| `visibility` | String | enum `public`, `friends`, `onlyMe`, default `public` | New posts default public; legacy posts are backfilled |
 | `media` | Array of subdocuments | default `[]` | |
 | `media[].type` | String | enum `image`, `video`, `audio`, required | Upload pipeline may emit `raw` → validation error |
 | `media[].url` | String | required | Cloudinary secure URL |
@@ -104,6 +105,8 @@ File: `Backend/src/modules/posts/post.model.ts`
 | `createdAt`, `updatedAt` | Date | timestamps | Feed sorts by `createdAt` |
 
 Indexes: text index on `content` (`postSchema.index({ content: "text" })`).
+
+Visibility note: feed/profile/search queries combine `visibility` with creator/friend checks. Missing/null visibility is treated as public for compatibility until `npm run backfill:post-privacy` runs. Recommended future indexes (P1-02): `{ creatorId: 1, createdAt: -1 }` and `{ visibility: 1, createdAt: -1 }`.
 
 ### 3.4 Comment (`comments`)
 
@@ -258,7 +261,7 @@ Schema-level validation is minimal. Business validation lives in services.
 |---|---|---|
 | Email required and unique | Schema | Case-sensitive; no normalization; no format validation |
 | Password ≥ 8 chars | `auth.service.ts` | No complexity rules; hash cost fixed |
-| Post must have content or files | `post.service.ts` | Content length unlimited |
+| Post must have content or files; visibility must be `public`/`friends`/`onlyMe` | `post.service.ts` | Content length unlimited; legacy missing visibility treated as public |
 | Comment must have text or image | `comment.service.ts` | Text length unlimited |
 | Message must have text or file | `message.service.ts` | Text length unlimited |
 | Friend target must exist | `friend.service.ts` | Uses user service select (no password) |
@@ -288,7 +291,7 @@ Not enforced anywhere:
 ### Create post
 
 1. Upload media to Cloudinary.
-2. Insert Post with `creatorId`, content, media metadata.
+2. Insert Post with `creatorId`, content, visibility, media metadata.
 3. No notifications are created for new posts (`newPost` enum unused).
 
 ### Delete post (`post.service.deletePost`)

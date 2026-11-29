@@ -188,7 +188,7 @@ src/features/<feature>/
 
 ### Current state
 
-- Backend unit tests exist for auth email flows, calls, messaging, post likes, settings, and preference enforcement (`npm test`, 43 passing). Frontend unit tests cover call audio-output and message-timeline helpers (`npm test`, 19 passing). There are no component/browser tests. The backend suite uses Node's test runner via `tsx`.
+- Backend unit tests exist for auth email flows, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, and preference enforcement (`npm test`, 69 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`npm test`, 21 passing). There are no component/browser tests. The backend suite uses Node's test runner via `tsx`.
 
 ### Minimum bar for new work
 

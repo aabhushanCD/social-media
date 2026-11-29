@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 // import { toast } from "sonner";
 import { Camera, Image, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getPostVisibilityOption } from "../post.privacy";
 
 const CreatePost = ({
   currentUser,
@@ -15,6 +16,8 @@ const CreatePost = ({
   handleButton,
 }) => {
   const navigate = useNavigate();
+  const privacy = getPostVisibilityOption(form.visibility);
+  const PrivacyIcon = privacy.icon;
   // const handlePostSubmit = async () => {
   //   try {
   //     setLoading(true);
@@ -62,6 +65,11 @@ const CreatePost = ({
           className="cursor-pointer rounded-xl text-gray-500 overflow-hidden max-h-auto bg-gray-100  px-4 py-2 hover:bg-gray-200 transition"
         >
           {form.content || "What's on your mind?"}
+        </div>
+
+        <div className="mt-2 flex items-center gap-1.5 text-[11px] text-gray-500">
+          <PrivacyIcon size={12} />
+          {privacy.label}
         </div>
 
         {/* Post actions */}

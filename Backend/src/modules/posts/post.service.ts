@@ -5,18 +5,60 @@ import {
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
 import type { PaginationQuery } from "../../shared/types/common.js";
-import type { PostServiceInput } from "./post.types.js";
+import {
+  buildPostVisibilityFilter,
+  isPostVisibility,
+  isPostVisibleToViewer,
+} from "./post.policy.js";
+import type { PostServiceInput, PostUpdateInput } from "./post.types.js";
+
+const resolveCreateVisibility = (visibility) => {
+  if (visibility === undefined || visibility === null || visibility === "") {
+    return "public";
+  }
+
+  if (!isPostVisibility(visibility)) {
+    throw new ValidationError("Invalid post visibility");
+  }
+
+  return visibility;
+};
 
 export const createPostService = ({
   postRepository,
   commentRepository,
   mediaService,
   eventBus,
+  friendService,
 }) => {
   const assertPostOwner = (post, userId) => {
     if (String(post.creatorId) !== String(userId)) {
       throw new ForbiddenError("You are not authorized to modify this post");
     }
+  };
+
+  const assertCanViewPost = async (post, viewerId) => {
+    if (!post) {
+      throw new NotFoundError("Post not found");
+    }
+
+    const isFriend =
+      post.visibility === "friends"
+        ? await friendService.areFriends(viewerId, post.creatorId)
+        : false;
+
+    if (
+      !isPostVisibleToViewer({
+        visibility: post.visibility,
+        creatorId: post.creatorId,
+        viewerId,
+        isFriend,
+      })
+    ) {
+      throw new NotFoundError("Post not found");
+    }
+
+    return post;
   };
 
   const mapUploadedMedia = (uploads) =>
@@ -29,10 +71,17 @@ export const createPostService = ({
     }));
 
   return {
-    async createPost({ userId, content, files = [] }: PostServiceInput) {
+    async createPost({
+      userId,
+      content,
+      visibility,
+      files = [],
+    }: PostServiceInput) {
       if (!content?.trim() && files.length === 0) {
         throw new ValidationError("Cannot create an empty post");
       }
+
+      const safeVisibility = resolveCreateVisibility(visibility);
 
       const uploads =
         files.length > 0
@@ -44,6 +93,7 @@ export const createPostService = ({
       const post = await postRepository.create({
         creatorId: userId,
         content,
+        visibility: safeVisibility,
         media: mapUploadedMedia(uploads),
       });
 
@@ -65,9 +115,19 @@ export const createPostService = ({
           : 3;
 
       const skip = (safePage - 1) * safeLimit;
+      const friendIds = await friendService.listFriendIds(userId);
+      const visibilityFilter = buildPostVisibilityFilter({
+        viewerId: userId,
+        friendIds,
+      });
+
       const [totalPosts, posts] = await Promise.all([
-        postRepository.countAll(),
-        postRepository.findFeed({ skip, limit: safeLimit }),
+        postRepository.countVisible(visibilityFilter),
+        postRepository.findFeed({
+          skip,
+          limit: safeLimit,
+          filter: visibilityFilter,
+        }),
       ]);
 
       return {
@@ -78,32 +138,55 @@ export const createPostService = ({
       };
     },
 
-    async getSearchedPost(searchPost?: string) {
+    async getSearchedPost(searchPost: string | undefined, viewerId: string) {
       if (!searchPost?.trim()) {
         throw new ValidationError("Please enter a valid search");
       }
 
-      const posts = await postRepository.search(searchPost.trim());
+      const friendIds = await friendService.listFriendIds(viewerId);
+      const visibilityFilter = buildPostVisibilityFilter({
+        viewerId,
+        friendIds,
+      });
+
+      const posts = await postRepository.search(
+        searchPost.trim(),
+        visibilityFilter,
+      );
       return { posts, count: posts.length };
     },
 
-    async getSinglePost(postId) {
+    async getSinglePost(postId: string, viewerId: string) {
       assertObjectId(postId, "post id");
       const post = await postRepository.findPopulatedById(postId);
 
-      if (!post) {
-        throw new NotFoundError("Post not found");
-      }
-
-      return post;
+      return assertCanViewPost(post, viewerId);
     },
 
     async getMyPosts(userId) {
       return postRepository.findByCreator(userId);
     },
 
-    async getPostsByCreator(userId) {
-      return postRepository.findByCreatorLean(userId);
+    async getPostsByCreator(
+      viewerId,
+      creatorId,
+      { isFriend }: { isFriend?: boolean } = {},
+    ) {
+      if (String(viewerId) === String(creatorId)) {
+        return postRepository.findByCreatorLean(creatorId);
+      }
+
+      const friendIds =
+        isFriend === true
+          ? [creatorId]
+          : isFriend === false
+            ? []
+            : await friendService.listFriendIds(viewerId);
+
+      return postRepository.findByCreatorLean(
+        creatorId,
+        buildPostVisibilityFilter({ viewerId, friendIds }),
+      );
     },
 
     async deletePost({ postId, userId }) {
@@ -125,7 +208,12 @@ export const createPostService = ({
       return { postId };
     },
 
-    async updatePost({ postId, userId, newContent }) {
+    async updatePost({
+      postId,
+      userId,
+      newContent,
+      visibility,
+    }: PostUpdateInput) {
       assertObjectId(postId, "post id");
       const post = await postRepository.findById(postId);
 
@@ -135,21 +223,36 @@ export const createPostService = ({
 
       assertPostOwner(post, userId);
 
-      if (typeof newContent === "string" && newContent.trim()) {
-        post.content = newContent;
-        await post.save();
+      const hasContent =
+        typeof newContent === "string" && Boolean(newContent.trim());
+      const hasVisibility = visibility !== undefined && visibility !== null;
+
+      if (!hasContent && !hasVisibility) {
+        throw new ValidationError("Nothing to update");
       }
 
-      return post;
+      if (hasVisibility && !isPostVisibility(visibility)) {
+        throw new ValidationError("Invalid post visibility");
+      }
+
+      if (hasContent) {
+        post.content = newContent;
+      }
+
+      if (hasVisibility) {
+        post.visibility = visibility;
+      }
+
+      await post.save();
+
+      return (await postRepository.findPopulatedById(postId)) ?? post;
     },
 
     async toggleLike({ postId, userId }) {
       assertObjectId(postId, "post id");
       const post = await postRepository.findById(postId);
 
-      if (!post) {
-        throw new NotFoundError("Post not found");
-      }
+      await assertCanViewPost(post, userId);
 
       const liked = post.likes.some((id) => String(id) === String(userId));
       const updatedPost = await postRepository.setLike(postId, userId, !liked);
@@ -169,9 +272,13 @@ export const createPostService = ({
 
     async getLikes(
       postId: string,
+      viewerId: string,
       { limit }: { limit?: string | number } = {},
     ) {
       assertObjectId(postId, "post id");
+
+      const post = await postRepository.findById(postId);
+      await assertCanViewPost(post, viewerId);
 
       const parsedLimit = Number.parseInt(String(limit), 10);
       const safeLimit =
@@ -200,5 +307,7 @@ export const createPostService = ({
         users,
       };
     },
+
+    assertCanViewPost,
   };
 };

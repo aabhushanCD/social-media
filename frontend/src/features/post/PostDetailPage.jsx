@@ -107,7 +107,13 @@ const PostDetailPage = () => {
       )}
 
       {!loading && !error && post && (
-        <Post post={post} handlePostDelete={handlePostDelete} inlineComments />
+        <Post
+          post={post}
+          handlePostDelete={handlePostDelete}
+          mediaLayout="stacked"
+          onPostUpdated={setPost}
+          inlineComments
+        />
       )}
     </div>
   );

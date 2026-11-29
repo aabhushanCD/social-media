@@ -16,7 +16,7 @@ Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, fri
 - `Backend/npm run typecheck` passes.
 - `Backend/npm run format:check`, `npm run lint`, and `npm test` pass.
 - `frontend/npm run format:check` and `npm run lint` pass with warnings only (0 errors).
-- Backend unit tests exist for auth email flows, calls, messaging, post likes, settings, and preference enforcement (`cd Backend && npm test`, 43 passing). Frontend unit tests cover call audio-output and message-timeline helpers (`cd frontend && npm test`, 19 passing); there are no component or browser/WebRTC tests yet.
+- Backend unit tests exist for auth email flows, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, and preference enforcement (`cd Backend && npm test`, 69 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`cd frontend && npm test`, 21 passing); there are no component or browser/WebRTC tests yet.
 - CI runs backend format/lint/typecheck/build/test and frontend format/lint/build/test.
 - `Backend/public/uploads/` contains committed user media. Do not add to it or commit uploads.
 - The `docs/` knowledge base exists and is the source of truth for behavior.
@@ -164,13 +164,13 @@ Do not assume these work:
 
 - **Auth email:** code uses configurable SMTP and hashed single-use tokens (verification/reset/email change), but production credentials/domain verification are not configured. Without `SMTP_HOST`, non-production logs links instead of sending. Existing users need `npm run backfill:auth-email` before any verified-only policy.
 - **Uploads:** no MIME/size validation; temp/orphan cleanup gaps.
-- **Post edit UI:** Backend endpoints exist, but the edit action is hidden because no edit modal is implemented.
+- **Post edit UI:** Owner-only `EditPostDialog` updates text and visibility; clearing text on a media post is not supported.
 - **Calling:** core one-to-one flow is implemented; inline call history is shown in chat, but a dedicated history page, TURN, real-device/browser tests, and multi-instance registry remain. See `docs/calling/`.
 - **Messaging:** text/media plus call history and soft deletion work; no pagination, read receipts, unread counts, or media-asset deletion after delete-for-everyone.
 - **Settings:** account/privacy/security/notification pages are implemented; password reset/change and email change revoke older sessions via `tokenVersion`; 2FA and account deletion are absent.
 - **Friend lifecycle:** no remove/decline/block endpoints; Decline button is dead.
 - **Dead links/routes:** `/timeline`, `/account`, `/search`.
-- **README claims:** refresh tokens, privacy, hashtags, bookmarks, typing/read/online, grouped notifications, global rate limiting/sanitization/roles, admin/moderation — not implemented. Email verification and auth-only (in-memory) throttling are implemented.
+- **README claims:** refresh tokens, hashtags, bookmarks, typing/read/online, grouped notifications, global rate limiting/sanitization/roles, admin/moderation — not implemented. Email verification, post privacy, and auth-only (in-memory) throttling are implemented.
 
 ## 9. Safe Feature Workflow
 

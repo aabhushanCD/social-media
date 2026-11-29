@@ -1,8 +1,11 @@
 import React from "react";
-import { toast } from "sonner";
-import { UserCheck, UserPlus, Users } from "lucide-react";
+import { Loader2, UserCheck, UserPlus, Users } from "lucide-react";
 
-import { getAllFriends, getAllRequest } from "../friend.service";
+const tabs = [
+  { key: "add", label: "Add friends", icon: UserPlus },
+  { key: "all", label: "All friends", icon: Users },
+  { key: "requests", label: "Requests", icon: UserCheck },
+];
 
 const tabClass = (active) =>
   `flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-2 py-2.5 text-xs font-medium transition-colors sm:flex-row sm:gap-2 sm:text-sm ${
@@ -16,91 +19,41 @@ const countClass = (active) =>
     active ? "bg-white text-blue-700" : "bg-gray-100 text-gray-600"
   }`;
 
-const FriendTabs = ({
-  allUsers,
-  setAllUsers,
-  setActiveTab,
-  activeTab,
-  fetchUser,
-}) => {
-  const handleAllFriends = async () => {
-    if (allUsers.title === "All Friends") return;
+const FriendTabs = ({ activeTab, onTabChange, loading, activeCount }) => (
+  <div
+    role="group"
+    aria-label="Friend sections"
+    className="mb-6 grid w-full grid-cols-3 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-sm"
+  >
+    {tabs.map((tab) => {
+      const Icon = tab.icon;
+      const active = activeTab === tab.key;
+      const showCount =
+        active &&
+        activeCount !== null &&
+        (tab.key === "all" || (tab.key === "requests" && activeCount > 0));
 
-    try {
-      const res = await getAllFriends();
-      if (res.status === 200) {
-        setAllUsers({ title: "All Friends", data: res.data.friend });
-        setActiveTab("all");
-      }
-    } catch (error) {
-      toast.error(
-        error?.response?.data?.message || "Problem in getting All friend",
+      return (
+        <button
+          key={tab.key}
+          type="button"
+          aria-pressed={active}
+          aria-busy={active && loading}
+          onClick={() => onTabChange(tab.key)}
+          className={tabClass(active)}
+        >
+          <Icon size={18} />
+          <span className="truncate">{tab.label}</span>
+
+          {active && loading ? (
+            <Loader2 size={12} className="animate-spin" aria-label="Loading" />
+          ) : showCount ? (
+            <span className={countClass(true)}>{activeCount}</span>
+          ) : null}
+        </button>
       );
-    }
-  };
-
-  const handleFriendRequest = async () => {
-    if (allUsers.title === "Friend Request") return;
-
-    try {
-      const res = await getAllRequest();
-      if (res.status === 200) {
-        setAllUsers({
-          title: "Friend Request",
-          data: res.data.receivedRequest,
-        });
-        setActiveTab("requests");
-      }
-    } catch (error) {
-      toast.error(
-        error?.response?.data?.message || "Problem in getting friend request",
-      );
-    }
-  };
-
-  return (
-    <div
-      role="group"
-      aria-label="Friend sections"
-      className="mb-6 grid w-full grid-cols-3 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 shadow-sm"
-    >
-      <button
-        type="button"
-        aria-pressed={activeTab === "add"}
-        onClick={fetchUser}
-        className={tabClass(activeTab === "add")}
-      >
-        <UserPlus size={18} />
-        <span className="truncate">Add friends</span>
-      </button>
-
-      <button
-        type="button"
-        aria-pressed={activeTab === "all"}
-        onClick={handleAllFriends}
-        className={tabClass(activeTab === "all")}
-      >
-        <Users size={18} />
-        <span className="truncate">All friends</span>
-        {activeTab === "all" && (
-          <span className={countClass(true)}>{allUsers.data.length}</span>
-        )}
-      </button>
-
-      <button
-        type="button"
-        aria-pressed={activeTab === "requests"}
-        onClick={handleFriendRequest}
-        className={tabClass(activeTab === "requests")}
-      >
-        <UserCheck size={18} />
-        <span className="truncate">Requests</span>
-        {activeTab === "requests" && allUsers.data.length > 0 && (
-          <span className={countClass(true)}>{allUsers.data.length}</span>
-        )}
-      </button>
-    </div>
-  );
-};
+    })}
+  </div>
+);
 
 export default FriendTabs;

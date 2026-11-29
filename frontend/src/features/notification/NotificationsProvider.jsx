@@ -27,6 +27,7 @@ export const NotificationsProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [markingAll, setMarkingAll] = useState(false);
 
   const loadNotifications = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -132,23 +133,38 @@ export const NotificationsProvider = ({ children }) => {
   );
 
   const markAllRead = useCallback(async () => {
-    if (unreadCount === 0) {
+    if (unreadCount === 0 || markingAll) {
       return;
     }
 
+    const unreadIds = new Set(
+      notifications.filter((item) => !item.isRead).map((item) => item._id),
+    );
+
+    setMarkingAll(true);
+    setNotifications((previous) =>
+      previous.map((item) =>
+        unreadIds.has(item._id) ? { ...item, isRead: true } : item,
+      ),
+    );
+
     try {
       await markAllNotificationsRead();
-      setNotifications((previous) =>
-        previous.map((item) => ({ ...item, isRead: true })),
-      );
       toast.success("All notifications marked as read.");
     } catch (requestError) {
+      setNotifications((previous) =>
+        previous.map((item) =>
+          unreadIds.has(item._id) ? { ...item, isRead: false } : item,
+        ),
+      );
       toast.error(
         requestError.response?.data?.message ||
           "Could not mark all notifications as read.",
       );
+    } finally {
+      setMarkingAll(false);
     }
-  }, [unreadCount]);
+  }, [markingAll, notifications, unreadCount]);
 
   const removeNotification = useCallback(async (id) => {
     try {
@@ -183,6 +199,7 @@ export const NotificationsProvider = ({ children }) => {
       unreadCount,
       loading,
       error,
+      markingAll,
       refresh: loadNotifications,
       markRead,
       markAllRead,
@@ -194,6 +211,7 @@ export const NotificationsProvider = ({ children }) => {
       unreadCount,
       loading,
       error,
+      markingAll,
       loadNotifications,
       markRead,
       markAllRead,

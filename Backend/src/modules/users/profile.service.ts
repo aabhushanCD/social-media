@@ -3,6 +3,7 @@ import {
   ValidationError,
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
+import { isPostVisibleToViewer } from "../posts/post.policy.js";
 import { mapAuthUser, mapHighlights, mapProfileUser } from "./user.mapper.js";
 import type { ProfileUpdateInput } from "./user.types.js";
 
@@ -70,30 +71,41 @@ export const createProfileService = ({
 
     const isSelf = String(requesterId) === String(userId);
     const visibility = user.preferences?.privacy?.profileVisibility ?? "public";
+    const areFriends = isSelf
+      ? false
+      : await friendService.areFriends(requesterId, userId);
 
-    if (!isSelf && visibility === "friends") {
-      const areFriends = await friendService.areFriends(requesterId, userId);
+    if (!isSelf && visibility === "friends" && !areFriends) {
       const totalFriends = await friendService.countFriends(userId);
 
-      if (!areFriends) {
-        return {
-          user: mapProfileUser(user, totalFriends),
-          posts: [],
-          highlights: [],
-          restricted: true,
-        };
-      }
+      return {
+        user: mapProfileUser(user, totalFriends),
+        posts: [],
+        highlights: [],
+        restricted: true,
+      };
     }
 
     const [posts, totalFriends] = await Promise.all([
-      postService.getPostsByCreator(userId),
+      postService.getPostsByCreator(requesterId, userId, {
+        isFriend: areFriends,
+      }),
       friendService.countFriends(userId),
     ]);
+
+    const visibleHighlights = (user.highlight || []).filter((highlight) =>
+      isPostVisibleToViewer({
+        visibility: highlight.post?.visibility,
+        creatorId: userId,
+        viewerId: requesterId,
+        isFriend: areFriends,
+      }),
+    );
 
     return {
       user: mapProfileUser(user, totalFriends),
       posts,
-      highlights: mapHighlights(user.highlight || []),
+      highlights: mapHighlights(visibleHighlights),
       restricted: false,
     };
   },

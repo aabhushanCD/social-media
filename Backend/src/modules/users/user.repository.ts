@@ -37,7 +37,10 @@ export const createUserRepository = ({ UserModel }) => {
     async findProfileById(userId) {
       return UserModel.findById(userId)
         .select(PROFILE_FIELDS)
-        .populate({ path: "highlight.post", select: "media content" })
+        .populate({
+          path: "highlight.post",
+          select: "media content visibility",
+        })
         .lean();
     },
 
@@ -113,6 +116,16 @@ export const createUserRepository = ({ UserModel }) => {
         { $push: { highlight } },
         { new: true },
       );
+    },
+
+    async removeHighlight(userId, highlightId) {
+      return UserModel.findOneAndUpdate(
+        { _id: userId, "highlight._id": highlightId },
+        { $pull: { highlight: { _id: highlightId } } },
+        { new: true },
+      )
+        .select("highlight")
+        .lean();
     },
 
     async findHighlights(userId) {

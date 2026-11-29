@@ -16,6 +16,10 @@ export const getSinglePost = (postId) => {
   return api.get(`/post/getSinglePost/${postId}`);
 };
 
+export const updatePost = (postId, data) => {
+  return api.put(`/post/updatePost/${postId}`, data);
+};
+
 export const deletePost = (id) => {
   return api.delete(`/post/deletePost/${id}`);
 };

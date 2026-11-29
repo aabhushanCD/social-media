@@ -42,7 +42,7 @@ Critical current-state facts:
 |---|---|---|
 | Authentication | Register, login, logout, session check, password-reset flow | Core works; reset email is not production-ready |
 | Profiles | Own/other profile, bio, avatar, highlights | Basic; friend count and highlight management incomplete |
-| Posts | Create, feed, like, delete, comments | Basic; edit UI broken; privacy/hashtags/bookmarks absent |
+| Posts | Create, edit, feed, post privacy, like, delete, comments | Basic; hashtags/bookmarks absent; Cloudinary URLs are not private |
 | Friends | Send/accept/list requests and friends | Basic; remove/decline/block absent |
 | Messaging | 1:1 text/media messages, inline call history, soft deletion, realtime delivery | Basic; no unread/typing/read receipts |
 | Calls | 1:1 audio/video calls between friends, mute/camera controls, timeouts, persistence, inline history | Core works; TURN and automated/real-device tests pending |

@@ -25,5 +25,18 @@ export const createHighlightController = ({ highlightService }) => {
       const highlights = await highlightService.getHighlights(getUserId(req));
       return res.status(200).json({ success: true, highlights });
     },
+
+    async deleteHighlight(req, res) {
+      const result = await highlightService.deleteHighlight({
+        userId: getUserId(req),
+        highlightId: req.params.highlightId,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Highlight deleted",
+        ...result,
+      });
+    },
   };
 };

@@ -7,7 +7,12 @@ import { createPostService } from "./post.service.js";
 import Comment from "./comment.model.js";
 import Post from "./post.model.js";
 
-export const createPostModule = ({ mediaService, eventBus, verifyToken }) => {
+export const createPostModule = ({
+  mediaService,
+  eventBus,
+  friendService,
+  verifyToken,
+}) => {
   const postRepository = createPostRepository({ PostModel: Post });
   const commentRepository = createCommentRepository({ CommentModel: Comment });
   const postService = createPostService({
@@ -15,12 +20,14 @@ export const createPostModule = ({ mediaService, eventBus, verifyToken }) => {
     commentRepository,
     mediaService,
     eventBus,
+    friendService,
   });
   const commentService = createCommentService({
     commentRepository,
     postRepository,
     mediaService,
     eventBus,
+    postService,
   });
   const postController = createPostController({
     postService,
