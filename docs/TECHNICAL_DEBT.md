@@ -55,7 +55,7 @@
 
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
-| TD-FE-01 | High | Notification popup crashes on live events | `Notification.jsx`: `setNotificationData(true)` then spreads `prev`; missing `setNewMessageNotification` prop | Users lose realtime notifications / component error | Array-only functional updates; lift subscription; pass setters | S | P0-05 |
+| TD-FE-01 | Low | **Resolved:** Notification popup crash | Shared `NotificationsProvider` owns array state/socket subscription; popup no longer spreads booleans | Live notifications and badge updates work | Add pagination later | S | P0-05 (done) |
 | TD-FE-02 | Medium | Post editing has no UI | Backend endpoints exist; the edit menu is hidden | Owners cannot edit posts in-app | Add owner-only edit modal/service and update the feed | S | P0-06 |
 | TD-FE-03 | High | Audio/video calling was nonfunctional | Event mismatch, no call identity/state, peer lifecycle broken, no TURN | Broken advertised feature | Core replaced with CallProvider + backend call module; TURN deployment and automated tests remain | L | P1-12 (core done) |
 | TD-CALL-01 | High | No TURN deployment/validation | Only configurable STUN/TURN env exists; no TURN server is provisioned | Calls fail on restrictive NAT/firewalls | Provision TURN, test relay-only, use short-lived credentials | M | C-05 |
@@ -63,7 +63,7 @@
 | TD-CALL-03 | Medium | In-memory call registry | `call.registry.ts` is process-local | Multi-instance backend splits active calls | Redis/shared registry + Socket.IO Redis adapter | L | C-15 |
 | TD-FE-04 | Low | **Resolved:** Comment counts use a local canonical count | `Post.jsx` owns `commentCount`; create/delete update it | Counts now update immediately in the mounted post | Sync across views/realtime later | S | P1-09 (done) |
 | TD-FE-05 | Low | **Resolved:** Comment input loading state | `CommentInput.jsx` now resets loading in `finally` and validates before sending | No stuck spinner | Keep the pattern for new async actions | S | P0-06 (done) |
-| TD-FE-06 | Medium | Settings UI is nonfunctional | Placeholder pages; inert form fields | Misleading product surface | Implement persistence or hide pages | M | P1-10 |
+| TD-FE-06 | Medium | **Resolved:** Settings UI is functional | Account, privacy, security, and notification pages now save through backend endpoints | Misleading product surface | Keep tests current when settings change | M | P1-10 (done) |
 | TD-FE-07 | Medium | Dead links/routes | `/timeline`, `/account`, `/search` | 404/redirect confusion | Centralize route config; add or remove routes | S | P2-06 |
 | TD-FE-08 | Medium | No error boundary; weak loading/error states | App shell renders directly | White-screen crashes; silent failures | Add boundary + consistent states | M | P1-13 |
 | TD-FE-09 | Medium | Accessibility gaps | Icon-only buttons, clickable divs, missing labels/alt | Not usable with keyboard/screen readers | Semantic controls, labels, focus states | M | P1-13 |
@@ -77,7 +77,7 @@
 
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
-| TD-OPS-01 | High | Automated test coverage is partial | 11 backend call tests exist; no frontend/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
+| TD-OPS-01 | High | Automated test coverage is partial | 24 backend unit tests exist (calls, settings, preference enforcement); no frontend/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
 | TD-OPS-02 | High | **Resolved:** CI could not pass | `.github/workflows/cicd.yml` now has per-app jobs and runs backend tests | Merge protection now available | Keep CI green; add secret scanning later | S | P0-01 (done) |
 | TD-OPS-03 | High | README materially inaccurate | README features vs `docs/FEATURES.md` | Misleads users/contributors/AI agents | Rewrite README to as-built + link docs | S | P0-01 |
 | TD-OPS-04 | Medium | **Resolved:** TypeScript migration | Old JS files removed; TS sources committed; typecheck/build pass | Risk of accidental revert eliminated | Keep CI typechecking on every PR | S | P0-01 (done) |
@@ -92,7 +92,7 @@
 ### Confirmed from source
 
 - All Critical/High items above, except where explicitly marked potential.
-- Partial test coverage (backend call unit tests only) and remaining README/doc drift.
+- Partial test coverage (backend call/settings tests only) and remaining README/doc drift.
 - Notification crash, post edit break, video-call mismatch, comment count bug.
 - Socket identity trust, Ethereal reset mail, upload validation gaps.
 - Missing indexes/pagination/unbounded arrays.

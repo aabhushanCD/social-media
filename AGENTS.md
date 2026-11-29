@@ -16,7 +16,7 @@ Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, fri
 - `Backend/npm run typecheck` passes.
 - `Backend/npm run format:check`, `npm run lint`, and `npm test` pass.
 - `frontend/npm run format:check` and `npm run lint` pass with warnings only (0 errors).
-- Backend call unit tests exist (`cd Backend && npm test`). There are no frontend component or browser/WebRTC tests yet.
+- Backend unit tests exist for calls, settings, and preference enforcement (`cd Backend && npm test`, 24 passing). There are no frontend component or browser/WebRTC tests yet.
 - CI runs backend format/lint/typecheck/build/test and frontend format/lint/build.
 - `Backend/public/uploads/` contains committed user media. Do not add to it or commit uploads.
 - The `docs/` knowledge base exists and is the source of truth for behavior.
@@ -164,9 +164,8 @@ Do not assume these work:
 - **Password reset:** uses Ethereal test SMTP; tokens reusable; enumeration.
 - **Uploads:** no MIME/size validation; temp/orphan cleanup gaps.
 - **Post edit UI:** Backend endpoints exist, but the edit action is hidden because no edit modal is implemented.
-- **Notification popup:** sets array state to boolean then spreads it; missing message-notify setter.
 - **Calling:** core one-to-one flow is implemented; TURN, real-device/browser tests, history UI, and multi-instance registry remain. See `docs/calling/`.
-- **Settings:** privacy/security/notification pages are placeholders; account form is read-only.
+- **Settings:** account/privacy/security/notification pages are implemented; password change does not revoke other sessions; email change, 2FA, and account deletion are absent.
 - **Friend lifecycle:** no remove/decline/block endpoints; Decline button is dead.
 - **Dead links/routes:** `/timeline`, `/account`, `/search`.
 - **README claims:** refresh tokens, privacy, hashtags, bookmarks, typing/read/online, grouped notifications, rate limiting/sanitization/roles, admin/moderation — not implemented.

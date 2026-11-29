@@ -46,9 +46,9 @@ Critical current-state facts:
 | Friends | Send/accept/list requests and friends | Basic; remove/decline/block absent |
 | Messaging | 1:1 text/media messages, realtime delivery | Basic; no unread/typing/read receipts |
 | Calls | 1:1 audio/video calls between friends, mute/camera controls, timeouts, persistence | Core works; TURN and automated/real-device tests pending |
-| Notifications | Like/comment persistence + popup + page | Basic; popup has a crash bug; read/clear not wired |
+| Notifications | Like/comment persistence + shared popup/page provider | Basic; mark-read/delete/clear-all wired; pagination and extra event types pending |
 | Search | User search | Basic; regex unsafe; post search API has no UI |
-| Settings | Account display page + placeholders | Mostly nonfunctional |
+| Settings | Account, privacy, security, and notification pages with persisted preferences | Functional; session revocation and account deletion pending |
 
 ## 5. Main Modules
 

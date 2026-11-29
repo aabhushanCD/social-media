@@ -51,16 +51,16 @@ File: `Backend/src/modules/users/user.model.ts`
 | `name` | String | required | No length/trim constraint |
 | `password` | String | required | bcrypt hash, cost 10 |
 | `email` | String | required, unique | Case-sensitive; not normalized |
-| `phoneNumber` | Number | optional | No UI/endpoint |
+| `phoneNumber` | Number | optional | Editable via `PUT /api/profile/updateProfile` (7–15 digits) |
 | `imageUrl` | String | optional | Cloudinary secure URL |
-| `address` | String | optional | No UI/endpoint |
-| `bio` | String | default `"This is your bio"`, max 50, trim | Cannot be cleared via API |
+| `address` | String | optional | Editable via `PUT /api/profile/updateProfile`, max 200 |
+| `bio` | String | default `"This is your bio"`, max 50, trim | Editable/clearable via `PUT /api/profile/updateProfile` |
 | `highlight` | Array of subdocuments | optional | See below |
 | `highlight[].post` | ObjectId ref `Post` | required | Dangling after post deletion |
 | `highlight[].meidaIndex` | Number | default 0, required | **Typo is persisted in production data** |
 | `highlight[].type` | String | enum `image`, `video`, default `image` | Frontend always sends `image` |
 | `highlight[].memo` | String | max 24, trim | No required flag at schema level (service enforces) |
-| `preferences` | Mixed (`{}`) | optional | Never read or written by code |
+| `preferences` | Subdocument | optional; normalized defaults when absent | `privacy.{profileVisibility,allowFriendRequests,messagePrivacy}`, `notifications.{likes,comments}`; written via `/api/settings/*` |
 | `createdAt`, `updatedAt` | Date | timestamps | |
 
 Indexes: unique index on `email` (from `unique: true`).

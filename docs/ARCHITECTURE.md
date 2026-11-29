@@ -359,7 +359,7 @@ See `docs/DATABASE.md` for full detail. Summary:
 | In-process EventEmitter | Decouple notifications from post/comment services | Not durable, not multi-instance |
 | Cloudinary for media | Avoid serving files from Render | Extra latency/cost; cleanup complexity |
 | Global feed (no privacy filter) | Simplicity | All posts visible to all authenticated users |
-| Separate settings layout without main sidebar | UX choice | Duplicate Navbar, inconsistent navigation |
+| Separate settings layout with responsive sidebar/tabs | UX choice | Still renders its own Navbar; could share the main app shell later |
 | Frontend JavaScript despite TS backend | Migration in progress | No shared types/contracts |
 
 ## 9. Known Architectural Constraints

@@ -120,7 +120,7 @@ import { createPostService } from "./post.service.js";
 | Messages | `Messanger.jsx`, `ChatBox.jsx`, `components/*` | `message.service.js` | `/api/message/*`, `/api/friend/getAllFriends` |
 | Notifications | `NotificationStore.jsx`, `Notification.jsx`, `NotificationPage.jsx` | `notification.service.js` | `/api/notification` |
 | Search | `NavBar/NavSearch.jsx`, `SearchUser.jsx` | `search.service.js` | `/api/auth/search` |
-| Settings | `SettingLayout.jsx`, `pages/*` | none | none (placeholders) |
+| Settings | `SettingLayout.jsx`, `ASidebar.jsx`, `pages/*`, `SettingsUI.jsx` | `settings.service.js` | `/api/settings/*`, `/api/profile/updateProfile`, `/api/auth/changePassword` |
 | Calls | `features/call/CallProvider.jsx`, `CallOverlay.jsx`, `ChatBox.jsx` | `call.service.js` | `/api/call/*`, Socket.IO call events |
 
 ### Frontend patterns
@@ -246,7 +246,7 @@ Do not extend these without first deciding whether to remove them:
 | `frontend/src/socket.jsx` | Unused; calls a non-function `socket()` |
 | `frontend/src/components/ui/skeleton/PostSkeleton.jsx` | Duplicate of `components/Skeletons/PostSkeleton.jsx`; unused |
 | `frontend/src/features/friend/friend.service.js` → `getAllFriend()` | Calls `/friend/getAllFriend/` but backend exposes `/getAllFriends`; unused |
-| `frontend/src/features/settings/pages/{Privacy,Security,Notification}.jsx` | Literal placeholders |
+| `frontend/src/features/settings/**` | Functional settings pages; frontend component tests are still absent |
 | Backend `searchModule` vs `postController.getSearchedPost` | Duplicate post-search logic |
 | Profile/highlight routes mounted under `/api/auth` and their own prefixes | Compatibility duplication |
 | `Backend/src/modules/friends/friend.validation.ts` | Duplicates shared `assertObjectId` |
