@@ -1,8 +1,12 @@
 import React, { useState } from "react";
-import { toast } from "sonner";
-import { updateProfile } from "../profile.service";
 import { X } from "lucide-react";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+import { updateProfile } from "../profile.service";
 
 const EditProfile = ({ setCurrentUser, currentUser, isEdit, setIsEdit }) => {
   const [formData, setFormData] = useState({
@@ -10,6 +14,7 @@ const EditProfile = ({ setCurrentUser, currentUser, isEdit, setIsEdit }) => {
     bio: "",
     image: null,
   });
+
   const handleProfileUpdate = async () => {
     try {
       const form = new FormData();
@@ -21,77 +26,91 @@ const EditProfile = ({ setCurrentUser, currentUser, isEdit, setIsEdit }) => {
 
       if (res.status === 200) {
         setCurrentUser(res.data.user);
-        // Update user in auth store
-        setIsEdit((prev) => !prev);
+        setIsEdit(false);
         setFormData({ name: "", bio: "", image: null });
-        toast.success("Profile Update Successfully");
+        toast.success("Profile updated successfully");
       } else {
-        console.error(res.data.message);
-        toast.error("Something error happened while updating profile");
+        toast.error("Something went wrong while updating your profile");
       }
     } catch (error) {
-      console.error(
-        error.message || "Something went wrong while updating profile",
+      toast.error(
+        error.response?.data?.message ||
+          "Something went wrong while updating your profile",
       );
-      toast.error(error.message);
     }
   };
+
+  if (!isEdit) {
+    return null;
+  }
+
   return (
-    <>
-      {isEdit && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center z-50">
-          <div className="bg-white p-6 rounded-lg w-[400px] shadow-lg relative">
-            <button
-              className="absolute top-3 right-3"
-              onClick={() => setIsEdit(false)}
-            >
-              <X />
-            </button>
-            <h2 className="text-xl font-semibold mb-4">Edit Profile</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl">
+        <button
+          type="button"
+          aria-label="Close edit profile"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          onClick={() => setIsEdit(false)}
+        >
+          <X size={18} />
+        </button>
 
-            <div className="flex flex-col gap-3">
-              <label className="text-sm font-medium">Name</label>
-              <input
-                type="text"
-                className="border rounded p-2"
-                placeholder={currentUser.name}
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
-              />
+        <h2 className="text-xl font-semibold text-slate-900">Edit profile</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Update how others see you.
+        </p>
 
-              <label className="text-sm font-medium">Bio</label>
-              <textarea
-                className="border rounded p-2"
-                rows="3"
-                placeholder={currentUser.bio || "Write about yourself..."}
-                value={formData.bio}
-                onChange={(e) =>
-                  setFormData({ ...formData, bio: e.target.value })
-                }
-              />
+        <div className="mt-5 space-y-4">
+          <label className="block text-sm font-medium text-slate-700">
+            Name
+            <Input
+              type="text"
+              className="mt-1.5 border-slate-200 bg-slate-50 text-slate-900 focus:border-blue-400 focus:bg-white"
+              placeholder={currentUser?.name}
+              value={formData.name}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
+            />
+          </label>
 
-              <label className="text-sm font-medium">Profile Image</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) =>
-                  setFormData({ ...formData, image: e.target.files[0] })
-                }
-              />
+          <label className="block text-sm font-medium text-slate-700">
+            Bio
+            <Textarea
+              className="mt-1.5 min-h-20 resize-none border-slate-200 bg-slate-50 text-slate-900 focus:border-blue-400 focus:bg-white"
+              rows={3}
+              placeholder={currentUser?.bio || "Write about yourself..."}
+              value={formData.bio}
+              onChange={(e) =>
+                setFormData({ ...formData, bio: e.target.value })
+              }
+            />
+          </label>
 
-              <Button
-                onClick={handleProfileUpdate}
-                className="mt-4 bg-blue-600 text-white"
-              >
-                Save Changes
-              </Button>
-            </div>
-          </div>
+          <label className="block text-sm font-medium text-slate-700">
+            Profile image
+            <input
+              type="file"
+              accept="image/*"
+              className="mt-1.5 block w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-600 file:mr-3 file:cursor-pointer file:rounded-l-xl file:border-0 file:bg-blue-50 file:px-3 file:py-2.5 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+              onChange={(e) =>
+                setFormData({ ...formData, image: e.target.files[0] })
+              }
+            />
+          </label>
+
+          <Button
+            type="button"
+            onClick={handleProfileUpdate}
+            className="mt-2 w-full bg-blue-600 text-white hover:bg-blue-700"
+          >
+            Save changes
+          </Button>
         </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 };
+
 export default EditProfile;

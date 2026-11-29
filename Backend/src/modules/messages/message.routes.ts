@@ -6,6 +6,11 @@ export const createMessageRouter = ({ messageController, verifyToken }) => {
   const router = Router();
 
   router.get(
+    "/conversations",
+    verifyToken,
+    asyncHandler(messageController.getConversationPreviews),
+  );
+  router.get(
     "/:receiverId",
     verifyToken,
     asyncHandler(messageController.getMessages),
@@ -15,6 +20,11 @@ export const createMessageRouter = ({ messageController, verifyToken }) => {
     verifyToken,
     upload.single("media"),
     asyncHandler(messageController.sendMessage),
+  );
+  router.delete(
+    "/:messageId",
+    verifyToken,
+    asyncHandler(messageController.deleteMessage),
   );
   router.get(
     "/all/user",

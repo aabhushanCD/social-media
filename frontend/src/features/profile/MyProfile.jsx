@@ -29,31 +29,26 @@ const Profile = () => {
   }, []);
 
   return (
-    <div className="flex justify-center px-4">
-      <div className="w-full max-w-3xl">
-        {/* --- Profile Info Section --- */}
-        <ProfileHeader
-          setIsEdit={setIsEdit}
-          currentUser={currentUser}
-          postlength={myPost?.length}
-        />
-        {/* ---Edit Profile--- */}
-        <EditProfile
-          currentUser={currentUser}
-          setCurrentUser={setCurrentUser}
-          isEdit={isEdit}
-          setIsEdit={setIsEdit}
-        />
+    <div className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
+      <ProfileHeader
+        user={currentUser}
+        isOwn
+        setIsEdit={setIsEdit}
+        postlength={myPost?.length}
+      />
 
-        {/* --- Story / Highlights --- */}
-        <ProfileHighlights myPost={myPost} />
+      <EditProfile
+        currentUser={currentUser}
+        setCurrentUser={setCurrentUser}
+        isEdit={isEdit}
+        setIsEdit={setIsEdit}
+      />
 
-        {/* --- Tabs Section --- */}
-        <ProfileTabs />
+      <ProfileHighlights myPost={myPost} />
 
-        {/* --- My Posts --- */}
-        <ProfilePostsGrid posts={myPost} />
-      </div>
+      <ProfileTabs />
+
+      <ProfilePostsGrid posts={myPost} />
     </div>
   );
 };

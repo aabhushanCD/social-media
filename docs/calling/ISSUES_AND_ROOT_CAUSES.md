@@ -25,7 +25,7 @@
 | CALL-011 | ICE candidates could arrive before remote description | Direct `addIceCandidate` without queue | Candidates are queued and flushed after `setRemoteDescription` | Fixed |
 | CALL-012 | Duplicate/leaky event listeners | `App` and `Audio_Video` both subscribed; `.off(event)` removed all handlers | One subscription set in `CallProvider`; cleanup removes named handlers | Fixed |
 | CALL-013 | No audio-only calling; Phone icon inert | `getUserMedia` always requested video+audio | Audio calls use `{audio:true,video:false}`; ChatBox Phone button starts audio calls | Fixed |
-| CALL-014 | No mute, camera toggle, device selection, or speaker control | No track-control layer | Mute/camera toggle and camera switching implemented; audio input/output selection is still missing | Partially fixed |
+| CALL-014 | No mute, camera toggle, device selection, or speaker control | No track-control layer | Mute/camera toggle and camera switching implemented; output routing uses `setSinkId` with a speaker/earpiece toggle where exposed; microphone selection remains missing | Partially fixed |
 | CALL-015 | No media/permission error handling | `getUserMedia` errors were unhandled | Errors are mapped (`NotAllowedError`, `NotFoundError`, etc.) and shown to the user | Fixed |
 | CALL-016 | No cleanup on refresh/close/disconnect | No unload hooks; server only logged disconnect | `pagehide`/`beforeunload` best-effort end; server disconnect handler ends the call; local tracks/peer are stopped | Fixed |
 | CALL-017 | No simultaneous-call handling | No per-user ownership | Registry reserves both users; second call is rejected as busy | Fixed |
@@ -36,7 +36,7 @@
 | CALL-022 | Overlay/layout issue | `absolute` call container without positioned parent | Full-screen fixed overlay | Fixed |
 | CALL-023 | No signaling validation/rate limits | Payloads relayed directly | Call ID/type/SDP/candidate validation + per-socket event rate limit | Fixed (basic) |
 | CALL-024 | No call observability | Only `console.log` | Basic server logging added; structured metrics/correlation IDs remain missing | Partially fixed |
-| CALL-025 | No tests/CI verification | No test tooling | 11 backend call unit tests added; CI runs them. Frontend/socket-integration/browser tests remain. | Partial |
+| CALL-025 | No tests/CI verification | No test tooling | 38 backend call/message/post/settings tests and 19 frontend helper tests added; CI runs them. Frontend component/socket-integration/browser tests remain. | Partial |
 
 ## 3. Additional Issues Found During Implementation
 
@@ -55,7 +55,7 @@
 3. **No media/peer abstraction.** Constraints, tracks, and peer lifecycle were hard-coded in one hook. Fixed with media/peer handling in the provider.
 4. **No NAT traversal strategy.** STUN-only is insufficient. Mitigated with configurable ICE servers; TURN still needs deployment.
 5. **No lifecycle protocol.** Missing timeout, busy, missed, reconnection, and cleanup. Fixed for the main happy path; full reconnection/resync remains limited.
-6. **No verification layer.** 11 backend call unit tests now cover the core state machine, validation, busy, and authorization; frontend/socket/E2E coverage remains.
+6. **No verification layer.** 38 backend call/message/post/settings tests and 19 frontend helper tests now cover the core state machine, validation, busy, authorization, output selection, call history, message deletion, post likes, and preview formatting; frontend component/socket/E2E coverage remains.
 
 ## 5. Remaining Risks
 
@@ -63,10 +63,10 @@
 |---|---|---|
 | TURN not provided by default | High | Calls can fail on restrictive networks until `TURN_*` is configured |
 | In-memory registry only | High for scale | Multi-instance backend would split active calls; needs Redis or single-instance deployment |
-| No automated tests | High | Media/signaling regressions are not caught by CI |
+| Partial automated tests | High | Backend and helper unit tests exist; socket/media/E2E regressions are not caught by CI |
 | Socket disconnect ends call | Medium | No full call-state resync after reconnect |
-| No history UI | Low/Medium | API exists but users cannot view history |
-| No audio device selector | Medium | Users cannot choose a microphone/speaker |
+| Inline call history only | Low/Medium | `ChatBox` shows terminal call rows; a dedicated history page/list is still missing |
+| No microphone selector | Medium | Users cannot choose an input device; output routing is available only where the browser exposes it |
 | Ringtone autoplay may be blocked | Low | Dialog still appears; user may not hear a ring |
 | Offline receiver rings until timeout | Low/Medium | No presence check |
 | No call metrics/alerting | Medium | Only server logs |
@@ -77,6 +77,6 @@
 | Status | Count | Items |
 |---|---:|---|
 | Fixed | 20 | Authentication, identity, lifecycle, state ownership, peer/media handling, event cleanup, timeout, busy, UI replacement, validation, persistence |
-| Partially fixed / Mitigated | 7 | TURN, audio devices, history UI, observability, offline handling, reconnection, automated test coverage |
+| Partially fixed / Mitigated | 7 | TURN, audio devices, dedicated history page, observability, offline handling, reconnection, automated test coverage |
 | Remaining | 0 | — |
 | Out of scope | — | Group calls, screen sharing, recording, E2EE |

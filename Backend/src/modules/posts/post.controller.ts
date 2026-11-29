@@ -98,6 +98,17 @@ export const createPostController = ({ postService, commentService }) => {
       });
     },
 
+    async getPostLikes(req, res) {
+      const result = await postService.getLikes(req.params.postId, {
+        limit: req.query.limit,
+      });
+
+      return res.status(200).json({
+        success: true,
+        ...result,
+      });
+    },
+
     async sendComment(req, res) {
       const newComment = await commentService.create({
         postId: req.params.postId,

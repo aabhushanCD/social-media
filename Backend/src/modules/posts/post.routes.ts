@@ -48,6 +48,11 @@ export const createPostRouter = ({ postController, verifyToken }) => {
     verifyToken,
     asyncHandler(postController.likePost),
   );
+  router.get(
+    "/getPostLikes/:postId",
+    verifyToken,
+    asyncHandler(postController.getPostLikes),
+  );
   router.post(
     "/sendComment/:postId",
     verifyToken,

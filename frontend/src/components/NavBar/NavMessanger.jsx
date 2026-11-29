@@ -40,6 +40,7 @@ const NavMessenger = () => {
         <div className="absolute md:top-11 md:right-0 w-100 -left-75 inset-0 top-11  h-auto  bg-white shadow-2xl rounded-md z-50">
           <MessangerBox
             allUsers={allUsers}
+            selectedUserId={miniChat.user?._id}
             setMiniChat={setMiniChat}
             setShowMessanger={setShowMessanger}
           />

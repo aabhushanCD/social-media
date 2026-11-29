@@ -75,14 +75,21 @@ All paths below are relative to `/api`. "Auth" means the `accessToken` cookie is
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| POST | `/auth/register` | No | JSON `{name,email,password}` | 201 `{success,message}` | Password ≥ 8; duplicate email → 400 |
-| POST | `/auth/login` | No | JSON `{email,password}` | 200 `{success,message,user}` + cookie | `user` uses `userId`, not `_id` |
-| POST | `/auth/logout` | Yes | — | 200 `{success,message}` | Clears cookie; does not revoke JWT |
-| GET | `/auth/me` | Yes | — | 200 `{success,user,message}` | Used on app load; returns normalized `preferences` |
-| PUT | `/auth/changePassword` | Yes | JSON `{currentPassword,newPassword}` | 200 `{success,message}` | Verifies current password, hashes the new one (≥ 8), clears the cookie; existing JWTs stay valid until expiry |
-| POST | `/auth/sendPassResetMail` | No | JSON `{email}` | 200 `{success,message}` | Reveals whether email exists; Ethereal only |
-| POST | `/auth/reset/:id/:token` | No | `{newPass}` / `{password}` / raw string | 200 `{success,message}` | 15-minute token; reusable until expiry |
+| POST | `/auth/register` | No | JSON `{name,email,password}` | 201 `{success,message}` | Password ≥ 8; email normalized; creates unverified user and sends verification email; duplicate email uses the same generic response |
+| POST | `/auth/login` | No | JSON `{email,password}` | 200 `{success,message,user}` + cookie | Generic 401 for unknown email/wrong password; unverified users may log in; JWT includes `tokenVersion` |
+| POST | `/auth/logout` | Yes | — | 200 `{success,message}` | Clears cookie; token remains valid until expiry unless `tokenVersion` changes |
+| GET | `/auth/me` | Yes | — | 200 `{success,user,message}` | Returns normalized preferences and `emailVerifiedAt` |
+| PUT | `/auth/changePassword` | Yes | JSON `{currentPassword,newPassword}` | 200 `{success,message}` | Verifies current password, hashes the new one, increments `tokenVersion`, clears the cookie |
+| POST | `/auth/sendPassResetMail` | No | JSON `{email}` | 200 `{success,message}` | Always generic; sends a single-use 30-minute reset link when the account exists |
+| POST | `/auth/reset-password/:token` | No | JSON `{newPassword}` (`newPass`/`password` also accepted) | 200 `{success,message}` | Single-use hashed token; updates password, increments `tokenVersion`, clears the cookie |
+| POST | `/auth/reset/:id/:token` | No | — | 410 `{success:false,message}` | Legacy reset links are rejected; request a new link |
+| POST | `/auth/verify-email` | No | JSON `{token}` | 200 `{success,message}` | Single-use 24-hour verification token |
+| POST | `/auth/resend-verification` | No | JSON `{email}` | 200 `{success,message}` | Always generic; sends a new verification link when needed |
+| POST | `/auth/request-email-change` | Yes | JSON `{newEmail}` | 200 `{success,message}` | Requires a verified current email; sends a 1-hour confirmation link to the new address |
+| POST | `/auth/confirm-email-change` | No | JSON `{token}` | 200 `{success,message}` | Verifies the new address, updates the email, increments `tokenVersion`, clears the cookie |
 | POST | `/auth/search` | Yes | JSON `{text}` | 200 `{message,success,users}` | Manual route; duplicate of `/search/users` |
+
+Auth attempts are limited per IP in memory: 20 requests/10 minutes for login, register, reset, verify, and email-change confirm; 8 requests/15 minutes for reset/verification/email-change emails. The `user` DTO is `{userId,email,name,imageUrl,phoneNumber,address,preferences,bio,emailVerifiedAt}`.
 
 ### 4.2 Profiles (`/api/auth` and `/api/profile`)
 
@@ -113,6 +120,7 @@ The same router is mounted twice.
 | GET | `/post/getSinglePost/:postId` | Yes | path id | 200 `{post}` | Used by `/post/:postId` detail page |
 | GET | `/post/myPost` | Yes | — | 200 `{success,posts}` | Unpopulated posts |
 | PUT | `/post/like_dislikePost/:postId` | Yes | path id | 200 `{success,message,likes}` | Toggles; emits notification |
+| GET | `/post/getPostLikes/:postId` | Yes | query `limit?` | 200 `{success,total,returned,hasMore,users}` | Likers with `{_id,name,imageUrl}`; limit 50, max 100 |
 | POST | `/post/sendComment/:postId` | Yes | multipart `commentText`, `file?` | 200 `{message,success,newComment}` | Text or image required |
 | GET | `/post/getAllComments/:postId` | Yes | path id | 200 `{success,message,comments}` | Newest first; no pagination |
 | DELETE | `/post/deleteComment/:postId/comment/:commentId` | Yes | path ids | 200 `{success,message}` | Comment author or post owner |
@@ -135,8 +143,10 @@ No endpoints for decline, remove, block, or relationship status.
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| GET | `/message/:receiverId` | Yes | path user id | 200 `{success,messages}` | Full history, ascending |
+| GET | `/message/conversations` | Yes | — | 200 `{success,conversations}` | Latest visible message per peer; used by the sidebar previews |
+| GET | `/message/:receiverId` | Yes | path user id | 200 `{success,messages}` | Full history, ascending; excludes messages deleted for the requester or everyone |
 | POST | `/message/sent/to/:receiverId` | Yes | multipart `text?`, `media?` | 200 `{success,message,newMessage}` | Receiver existence checked; 403 when the receiver is friends-only and the sender is not a friend |
+| DELETE | `/message/:messageId` | Yes | query `scope=me|everyone` | 200 `{success,message,messageId,scope}` | Participants only; `everyone` requires the sender |
 | GET | `/message/all/user` | Yes | — | 200 `{success,users}` | All other users; frontend does not use it |
 
 ### 4.7 Notifications (`/api/notification`)
@@ -164,6 +174,7 @@ UI currently calls only `GET`.
 |---|---|---|---|---|---|
 | GET | `/call/ice` | Yes | — | 200 `{success,iceServers}` | STUN/TURN configuration from env |
 | GET | `/call/history` | Yes | — | 200 `{success,calls}` | Latest 25 calls for the current user |
+| GET | `/call/history/:peerId` | Yes | path user id | 200 `{success,calls}` | Terminal calls between the current user and the peer, ascending; used by the chat timeline |
 
 Call lifecycle and media signaling use Socket.IO, documented in §7.
 
@@ -239,12 +250,12 @@ media=<binary>
 | Area | Validation |
 |---|---|
 | ObjectIds | `mongoose.isValidObjectId` via `assertObjectId` |
-| Auth | required fields, password ≥ 8, duplicate email; change-password verifies current password and rejects unchanged/short new passwords |
-| Profile | name ≤ 80, bio ≤ 50, address ≤ 200, phone 7–15 digits; email is read-only |
+| Auth | required fields, email format, password ≥ 8, normalized email, verification/reset/email-change token type and expiry; generic public email responses |
+| Profile | name ≤ 80, bio ≤ 50, address ≤ 200, phone 7–15 digits; email is read-only outside the verified email-change flow |
 | Settings | privacy enums, boolean toggles, at least one changed field |
 | Post | non-empty content or media |
 | Comment | non-empty text or file |
-| Message | non-empty text or file; receiver exists |
+| Message | non-empty text or file; receiver exists; delete scope `me|everyone`; `everyone` sender-only; participant check |
 | Friend | target exists, not self, no duplicate/pending/friendship conflict |
 | Highlight | ownership, type ∈ image/video, memo ≤ 24 |
 | Notification | ownership via `receiverId` |
@@ -287,12 +298,14 @@ The server reads the httpOnly `accessToken` cookie from the handshake, verifies 
 | `call:ended` | `{callId,reason,endedBy}` | Either user ended or disconnected |
 | `call:missed` | `{callId,reason}` | Ringing timeout |
 | `call:failed` | `{callId,reason}` | Connection/setup timeout |
+| `call:history` | `{callId,callerId,receiverId,type,status,startedAt,endedAt,durationSeconds}` | Terminal call persisted; both participants |
 | `call:error` | `{callId?,code,message}` | Validation/auth/busy/rate-limit error |
 | `webrtc:offer` | `{callId,from,sdp}` | Remote offer |
 | `webrtc:answer` | `{callId,from,sdp}` | Remote answer |
 | `webrtc:ice` | `{callId,from,candidate}` | Remote ICE candidate |
 | `newMessage` | full message object | Message created (sender and receiver) |
 | `newMessageNotify` | message text | Message created (receiver only) |
+| `message:deleted` | `{messageId,scope,deletedBy,senderId,receiverId}` | Message deleted for one user or everyone |
 | `notification` | populated notification | Notification created |
 
 ### Known realtime constraints

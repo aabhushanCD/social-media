@@ -7,6 +7,7 @@ export interface AuthUserDto {
   address?: string;
   preferences?: unknown;
   bio?: string;
+  emailVerifiedAt?: Date | null;
 }
 
 export interface RegisterInput {
@@ -21,9 +22,25 @@ export interface LoginInput {
 }
 
 export interface ResetPasswordInput {
-  id: string;
   token: string;
-  newPass?: string;
+  newPassword?: string;
+}
+
+export interface VerifyEmailInput {
+  token: string;
+}
+
+export interface ResendVerificationInput {
+  email: string;
+}
+
+export interface RequestEmailChangeInput {
+  userId: string;
+  newEmail: string;
+}
+
+export interface ConfirmEmailChangeInput {
+  token: string;
 }
 
 export interface ChangePasswordInput {

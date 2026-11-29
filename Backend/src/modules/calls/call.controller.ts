@@ -25,5 +25,17 @@ export const createCallController = ({ callService }) => {
         calls,
       });
     },
+
+    async getConversationHistory(req, res) {
+      const calls = await callService.getConversationHistory(
+        getUserId(req),
+        req.params.peerId,
+      );
+
+      return res.status(200).json({
+        success: true,
+        calls,
+      });
+    },
   };
 };

@@ -1,13 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
+
+import { useAuth } from "@/features/auth/authContext";
 
 import { getUserProfile } from "./profile.service";
+import ProfileHeader from "./components/ProfileHeader";
 import ProfileTabs from "./components/ProfileTabs";
 import ProfilePostsGrid from "./components/ProfilePostsGrid";
 
 const OtherProfile = () => {
   const { Id } = useParams();
+  const { currentUser } = useAuth();
 
   const [profile, setProfile] = useState({
     user: {},
@@ -16,7 +20,10 @@ const OtherProfile = () => {
     restricted: false,
   });
 
-  const fetchUserProfile = async () => {
+  const isOwnProfile =
+    Boolean(currentUser?.userId) && String(currentUser.userId) === String(Id);
+
+  const fetchUserProfile = useCallback(async () => {
     try {
       const res = await getUserProfile(Id);
       if (res.data.success) {
@@ -25,127 +32,87 @@ const OtherProfile = () => {
     } catch (error) {
       console.error(error.message || "Failed to fetch profile");
     }
-  };
+  }, [Id]);
 
   useEffect(() => {
-    fetchUserProfile();
-  }, [Id]);
+    if (!isOwnProfile) {
+      void fetchUserProfile();
+    }
+  }, [fetchUserProfile, isOwnProfile]);
+
+  if (isOwnProfile) {
+    return <Navigate to="/profile" replace />;
+  }
 
   const { user, posts, highlights, restricted } = profile;
 
   return (
-    <div className="flex justify-center px-4">
-      <div className="w-full max-w-3xl">
-        {/* ---------- Profile Header ---------- */}
+    <div className="mx-auto w-full max-w-3xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
+      <ProfileHeader
+        user={user}
+        isOwn={false}
+        postlength={posts?.length || 0}
+        friendsCount={user?.totalFriends || 0}
+      />
 
-        <div className="flex flex-col md:flex-row items-center md:items-start gap-8 py-6 border-b">
-          {/* Profile Image */}
-          {user?.imageUrl ? (
-            <img
-              src={user.imageUrl}
-              alt="profile"
-              className="w-28 h-28 md:w-36 md:h-36 rounded-full object-cover border-4 border-gray-200 shadow-sm"
-            />
-          ) : (
-            <div className="w-28 h-28 md:w-36 md:h-36 rounded-full bg-gray-200 flex items-center justify-center text-gray-500 text-lg font-semibold">
-              U
-            </div>
-          )}
+      {restricted ? (
+        <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-sm">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+            <Lock size={22} />
+          </span>
+          <h2 className="mt-4 text-base font-semibold text-slate-900">
+            This profile is private
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-slate-500">
+            Add {user?.name || "this user"} as a friend to see their posts and
+            highlights.
+          </p>
+        </section>
+      ) : (
+        <>
+          {highlights?.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Highlights
+                </h2>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                  {highlights.length}
+                </span>
+              </div>
 
-          {/* Profile Info */}
-          <div className="flex flex-col gap-3 text-center md:text-left">
-            <span className="text-xl font-semibold text-gray-900">
-              {user?.name || "User"}
-            </span>
-
-            {/* Stats */}
-            <div className="flex justify-center md:justify-start gap-6 text-sm text-gray-700">
-              <span>
-                <span className="font-semibold text-gray-900">
-                  {posts?.length || 0}
-                </span>{" "}
-                posts
-              </span>
-
-              <span>
-                <span className="font-semibold text-gray-900">
-                  {user?.totalFriends || 0}
-                </span>{" "}
-                friends
-              </span>
-            </div>
-
-            {/* Bio */}
-            <div className="text-sm text-gray-700 flex flex-col gap-1">
-              {user?.bio && <p>{user.bio}</p>}
-
-              {user?.website && (
-                <a
-                  href={user.website}
-                  className="text-blue-600 hover:underline"
-                  target="_blank"
-                >
-                  {user.website}
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {restricted ? (
-          <div className="mt-6 rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-14 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
-              <Lock size={22} />
-            </span>
-            <h2 className="mt-4 text-base font-semibold text-gray-900">
-              This profile is private
-            </h2>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-gray-500">
-              Add {user?.name || "this user"} as a friend to see their posts and
-              highlights.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* ---------- Highlights ---------- */}
-
-            {highlights?.length > 0 && (
-              <div className="flex gap-5 py-5 overflow-x-auto scrollbar-thin">
-                {highlights.map((h, i) => (
+              <div className="flex gap-4 overflow-x-auto pb-1">
+                {highlights.map((highlight, index) => (
                   <div
-                    key={i}
-                    className="flex-shrink-0 flex flex-col items-center gap-1"
+                    key={`${highlight.postId}-${index}`}
+                    className="flex flex-shrink-0 flex-col items-center gap-1"
                   >
-                    {h.mediaUrl ? (
+                    {highlight.mediaUrl ? (
                       <img
-                        src={h.mediaUrl}
-                        alt="highlight"
-                        className="w-20 h-20 rounded-full object-cover border-2 border-gray-300"
+                        src={highlight.mediaUrl}
+                        alt={highlight.memo || "Highlight"}
+                        className="h-20 w-20 rounded-full border-2 border-slate-200 object-cover"
                       />
                     ) : (
-                      <div className="w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center text-gray-500">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                         ?
                       </div>
                     )}
 
-                    <span className="text-xs text-gray-600 max-w-[80px] text-center truncate">
-                      {h.memo}
+                    <span className="max-w-[80px] truncate text-center text-xs text-slate-600">
+                      {highlight.memo}
                     </span>
                   </div>
                 ))}
               </div>
-            )}
+            </section>
+          )}
 
-            {/* ---------- Tabs ---------- */}
+          <ProfileTabs />
 
-            <ProfileTabs />
-
-            {/* ---------- Posts Grid ---------- */}
-
-            <ProfilePostsGrid posts={posts}></ProfilePostsGrid>
-          </>
-        )}
-      </div>
+          <ProfilePostsGrid posts={posts} />
+        </>
+      )}
     </div>
   );
 };

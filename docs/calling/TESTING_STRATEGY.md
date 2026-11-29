@@ -1,6 +1,6 @@
 # Calling Testing Strategy
 
-> Backend call unit tests now exist (11 tests). Frontend, socket-integration, and browser/WebRTC tests are still missing. This document defines the required coverage and the manual matrix that must be executed before calling is considered production-ready.
+> Backend call/message/post/settings unit tests (38) and frontend audio-output/timeline/preview helper tests (19) now exist. Frontend component, socket-integration, and browser/WebRTC tests are still missing. This document defines the required coverage and the manual matrix that must be executed before calling is considered production-ready.
 
 ## 1. Current Verification Status
 
@@ -8,7 +8,7 @@
 
 - `cd Backend && npm run typecheck`
 - `cd Backend && npm run build`
-- `cd Backend && npm test` — 11 call unit tests pass
+- `cd Backend && npm test` - 38 backend unit tests pass
 - `cd frontend && npm run lint` (0 errors; warnings remain)
 - `cd frontend && npm run build`
 - Mocked service lifecycle check:
@@ -80,10 +80,14 @@ Targets:
   - audio uses `{audio:true, video:false}`;
   - video uses audio+video.
 - Mute/camera toggles.
+- Audio-output helpers: classification, speaker/earpiece selection, fallback to system default.
+- Output preference persistence and invalid-device recovery.
 - Error mapping for permission/device errors.
 - `CallOverlay` rendering for incoming/outgoing/active states.
 
 Mock `navigator.mediaDevices`, `RTCPeerConnection`, `RTCSessionDescription`, `RTCIceCandidate`, and the socket.
+
+Frontend audio-output helpers are covered by `cd frontend && npm test` (Node test runner, no DOM required). Component/browser tests remain pending.
 
 ### 2.3 Integration tests — signaling
 
@@ -194,6 +198,12 @@ Expected: reconnecting state, ICE restart, or a clean failure/ended state.
 - Mute/unmute.
 - Camera off/on.
 - Switch front/rear camera (mobile).
+- Switch speaker/earpiece where the browser exposes both.
+- Select a Bluetooth/headset output.
+- Selected output disappears (unplug/disconnect) → falls back to default.
+- Browser without `setSinkId` → system-controlled message, call still works.
+- Call ends/rejects/misses → inline call row appears in the open chat on both sides.
+- Inline call row shows direction, type, duration, and time.
 - Remote audio playback blocked by autoplay policy → tap to enable.
 - Local preview is muted (no echo).
 - One track ends unexpectedly (camera unplugged).

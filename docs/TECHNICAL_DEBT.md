@@ -8,16 +8,16 @@
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
 | TD-SEC-01 | Critical | **Resolved:** Socket.IO no longer trusts client-supplied `userId` | `Backend/socketIo.ts` now verifies the `accessToken` cookie/JWT and joins the verified room; call events are participant-scoped | Previously allowed impersonation, message/notification access, and call-signal injection | Keep cookie auth covered by socket tests; do not reintroduce client IDs | M | P0-02 (done) |
-| TD-SEC-02 | High | Password reset is not deliverable and is enumerable | `auth.mailer.ts` creates an Ethereal test account per request; `auth.service.ts` returns "Provide a valid Mail" for unknown emails | Users cannot recover accounts; attackers can enumerate registered emails; tokens are reusable for 15 minutes | Configure real SMTP; generic responses; single-use token storage; rate limit; invalidate on password change | M | P0-04 |
+| TD-SEC-02 | High | **Resolved in code; deployment pending:** password reset/verification delivery | `auth.mailer.ts` uses `SMTP_*`/`MAIL_FROM`; `auth.service.ts` issues hashed single-use tokens and generic responses; auth routes are rate-limited | Real delivery still requires SMTP credentials/domain verification; without `SMTP_HOST` non-production logs links instead | Configure production SMTP, monitor deliverability, and run `npm run backfill:auth-email` | M | P0-04 (code done) |
 | TD-SEC-03 | Critical | No upload validation | `middleware/multer.ts` uses disk storage and original extension; no `limits`, `fileFilter`, or MIME check | Arbitrary file upload/DoS, storage abuse, invalid media types reaching the Post enum, orphaned Cloudinary assets | MIME/size allowlists, temp cleanup on failure, normalize media type, delete replaced assets | M | P0-03 |
-| TD-SEC-04 | High | No rate limiting, security headers, or CSRF strategy | `index.ts` has only cors/cookie/json/urlencoded/text; no helmet/limiter/csrf | Brute force, spam, abuse of uploads/messages, clickjacking/MIME sniffing; cookie auth with `SameSite=None` in production | Add rate limiting per route class, helmet, body limits, and a CSRF decision | S/M | P0-04, P0-09 |
-| TD-SEC-05 | High | JWTs cannot be revoked; no refresh flow | 1-day JWT in cookie; logout clears the cookie only | Stolen tokens remain valid; no session management | Token version or session store; rotating refresh tokens; invalidate on password change | M | P0-04 |
+| TD-SEC-04 | High | Partial rate limiting; no security headers or CSRF strategy | `shared/http/rate-limit.ts` covers auth routes in-memory; `index.ts` has no helmet or CSRF; other routes are unthrottled | Auth brute force is limited per process, but uploads/messages/feed remain unthrottled and limits reset on restart or scale-out | Add a shared limiter, helmet, body limits, and a CSRF decision | S/M | P0-04, P0-09 |
+| TD-SEC-05 | High | JWTs have no refresh flow; logout does not revoke | 1-day JWT includes `tokenVersion`; password reset/change and email change increment it; logout only clears the cookie | Password/email changes now revoke older sessions, but logout leaves a copied token valid until expiry and there is no refresh rotation | Add a session store/refresh tokens and revoke on logout | M | P0-04 |
 | TD-SEC-06 | Medium | PII over-exposure | `friend.repository.ts` populates `name email imageUrl`; `getAllUsers` exposes email for every addable user; profile posts expose creator name/image only | Email harvesting and privacy violations | Return only fields the UI needs; add privacy policy; paginate/search users | M | P0-08 |
 | TD-SEC-07 | Medium | Regex injection in user search | `user.repository.ts`: `name: { $regex: text, $options: "i" }` with raw input | Invalid patterns cause 500s; crafted patterns can cause CPU exhaustion | Escape regex or use text/Atlas search; add limits | S | P1-08 |
 | TD-SEC-08 | Medium | Inconsistent authorization on reads and messaging | `GET /post/getSinglePost/:postId` has no auth; messages allow any authenticated sender/receiver pair | Private content exposure; harassment/spam | Define and enforce access policy for single posts and messaging | M | P0-08 |
 | TD-SEC-09 | Medium | User media committed to git | `git ls-files` includes files under `Backend/public/uploads/` | Privacy exposure, repo bloat, accidental redistribution | Remove from tracking (and history with approval); add to `.gitignore` | S/L | P0-07 |
 | TD-SEC-10 | Medium | No request size limits beyond Express defaults; no content max length | `express.json` default 100kb; post/comment/message text unbounded | Storage abuse and oversized payloads | Add schema-level max lengths and explicit body limits | S | P0-04, P1-01 |
-| TD-SEC-11 | Medium | Email/account enumeration on register and login | Distinct "User already exists" / "user not found" / "Try Again!" messages | Account discovery | Generic messages and consistent status codes | S | P0-04 |
+| TD-SEC-11 | Medium | **Resolved:** email/account enumeration on register, login, and email sends | Register, reset request, resend verification, and email-change request return generic messages; login returns one 401 message | Account discovery via those flows is mitigated | Keep generic responses in tests | S | P0-04 (done) |
 | TD-SEC-12 | Low | CORS allowlist contains an origin without a scheme | `constant.ts` includes `"192.168.254.3:5173"` | Confusing config; may silently fail or be unnecessary | Remove or add a scheme; document LAN usage | S | P0-01 |
 
 ## 2. Data and Database Debt
@@ -32,7 +32,7 @@
 | TD-DB-06 | Medium | Persisted typo `meidaIndex` | `user.model.ts`, `user.repository.ts`, `user.mapper.ts`, `highlight.service.ts` | Confusing API/data; risky rename later | Dual-read/write migration, then rename | S | P1-14 |
 | TD-DB-07 | Medium | Weak referential integrity/cascades | No user deletion; highlights dangle after post delete; comment media orphaned; messages have no cleanup | Orphaned refs/assets and privacy leaks | Define lifecycle rules and implement cascades/queues | M | P1-06, P2 |
 | TD-DB-08 | Low | `Friend` has no timestamps | `friend.model.ts` | Cannot show friendship age or audit changes | Add timestamps (with migration consideration) | S | P1-04 |
-| TD-DB-09 | Low | Message media stores only a URL | `message.model.ts` `media: String` | Impossible to delete/transform assets | Store publicId/type | S | P1-12/P2 |
+| TD-DB-09 | Low | Message media stores only a URL | `message.model.ts` `media: String` | Impossible to delete/transform assets; delete-for-everyone clears the URL but leaves the Cloudinary asset | Store publicId/type | S | P1-12/P2 |
 | TD-DB-10 | Low | No TTL/retention policy | Notifications/messages live forever | Storage growth; privacy retention | Add TTL for transient data per product policy | S | P2 |
 
 ## 3. Backend Architecture and Code Quality
@@ -77,14 +77,14 @@
 
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
-| TD-OPS-01 | High | Automated test coverage is partial | 24 backend unit tests exist (calls, settings, preference enforcement); no frontend/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
+| TD-OPS-01 | High | Automated test coverage is partial | 43 backend unit tests (auth email, calls, messaging, post likes, settings, preference enforcement) and 19 frontend helper tests exist; no component/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
 | TD-OPS-02 | High | **Resolved:** CI could not pass | `.github/workflows/cicd.yml` now has per-app jobs and runs backend tests | Merge protection now available | Keep CI green; add secret scanning later | S | P0-01 (done) |
 | TD-OPS-03 | High | README materially inaccurate | README features vs `docs/FEATURES.md` | Misleads users/contributors/AI agents | Rewrite README to as-built + link docs | S | P0-01 |
 | TD-OPS-04 | Medium | **Resolved:** TypeScript migration | Old JS files removed; TS sources committed; typecheck/build pass | Risk of accidental revert eliminated | Keep CI typechecking on every PR | S | P0-01 (done) |
 | TD-OPS-05 | Medium | No deployment config in repo | No Docker/Render/Vercel backend config | Undocumented, unreproducible deploys | Document deploy steps; add config if appropriate | S | P0-01 |
 | TD-OPS-06 | Medium | No health endpoint/metrics | `index.ts` only listens | No uptime checks or diagnostics | Add `/health` + structured logs | S | P1-13 |
 | TD-OPS-07 | Medium | No background job processing | Email/media/notifications inline | Latency and lost work on failure | Add queue when volume requires | L | P3-05 |
-| TD-OPS-08 | Low | Incomplete env example | `.env.example` omits `PORT`, `NODE_ENV`, `CLIENT_URL_2..9` | Setup friction | Complete and document | S | P0-01 |
+| TD-OPS-08 | Low | Incomplete env example | `.env.example` now includes SMTP settings but still omits `PORT`, `NODE_ENV`, `CLIENT_URL_2..9` | Setup friction | Complete and document | S | P0-01 |
 | TD-OPS-09 | Low | Unused dependencies | frontend `nodemailer`, `@tanstack/react-query`, `next-themes` (partial); backend `http`, `path`, `nodemon` | Install size/attack surface | Remove after confirming | S | P1-11 |
 
 ## 6. Confirmed vs Potential
@@ -92,9 +92,9 @@
 ### Confirmed from source
 
 - All Critical/High items above, except where explicitly marked potential.
-- Partial test coverage (backend call/settings tests only) and remaining README/doc drift.
+- Partial test coverage (backend auth/call/settings tests only) and remaining README/doc drift.
 - Notification crash, post edit break, video-call mismatch, comment count bug.
-- Socket identity trust, Ethereal reset mail, upload validation gaps.
+- SMTP-based auth email (production credentials pending), in-memory auth throttling, upload validation gaps.
 - Missing indexes/pagination/unbounded arrays.
 - Committed uploads and PII exposure via user lists.
 
@@ -108,7 +108,7 @@
 | Cloudinary audio/raw behavior | Depends on account settings and resource types |
 | Committed uploads contain personal data | Files exist; ownership/consent cannot be determined from code |
 | Multi-instance realtime is broken | Only relevant if more than one backend instance runs |
-| Email deliverability | Ethereal is confirmed; production SMTP is absent |
+| Email deliverability | SMTP code exists, but no production credentials/domain verification are configured in the repo |
 
 ## 7. Highest-ROI Cleanup Order
 

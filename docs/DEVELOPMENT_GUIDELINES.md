@@ -27,7 +27,7 @@ npm run build        # vite build
 npm run preview
 ```
 
-Backend `npm test` runs the call unit tests. The frontend has no test runner yet; when adding tests, add the corresponding script and CI job.
+Backend `npm test` runs the call/settings tests. The frontend uses Node's test runner (`npm test`) for DOM-free helper tests; component tests are still absent. When adding tests, add the corresponding script and CI job.
 
 ## 2. Language and Tooling Rules
 
@@ -188,7 +188,7 @@ src/features/<feature>/
 
 ### Current state
 
-- Backend unit tests exist for calls, settings, and preference enforcement (`npm test`, 24 passing). There are no frontend/browser tests. The suite uses Node's test runner via `tsx`.
+- Backend unit tests exist for auth email flows, calls, messaging, post likes, settings, and preference enforcement (`npm test`, 43 passing). Frontend unit tests cover call audio-output and message-timeline helpers (`npm test`, 19 passing). There are no component/browser tests. The backend suite uses Node's test runner via `tsx`.
 
 ### Minimum bar for new work
 

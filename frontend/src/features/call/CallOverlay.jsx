@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Headphones,
   Mic,
   MicOff,
   Phone,
@@ -7,12 +8,27 @@ import {
   SwitchCamera,
   Video,
   VideoOff,
+  Volume1,
+  Volume2,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { getInitials } from "@/utils/getInitials";
 
 import { useCall } from "./CallProvider";
+import { getOutputLabel } from "./call.audio-output";
+import { useCallAudioOutput } from "./useCallAudioOutput";
 
 const formatDuration = (seconds) => {
   const safeSeconds = Math.max(0, seconds);
@@ -69,6 +85,7 @@ const CallOverlay = () => {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const remoteAudioRef = useRef(null);
+  const isVideo = call?.type === "video";
 
   useEffect(() => {
     if (localVideoRef.current) {
@@ -107,13 +124,20 @@ const CallOverlay = () => {
     setAudioBlocked(false);
   }, [call?.callId]);
 
+  const audioOutput = useCallAudioOutput({
+    active: Boolean(call) && call?.status !== "ringing",
+    isVideo,
+    remoteStream,
+    audioRef: remoteAudioRef,
+    videoRef: remoteVideoRef,
+  });
+
   if (!call) {
     return null;
   }
 
   const isIncoming = call.direction === "incoming" && call.status === "ringing";
   const isOutgoing = call.direction === "outgoing" && call.status === "ringing";
-  const isVideo = call.type === "video";
 
   if (isIncoming) {
     return (
@@ -258,7 +282,7 @@ const CallOverlay = () => {
         {!isVideo && <audio ref={remoteAudioRef} autoPlay className="hidden" />}
       </div>
 
-      <div className="flex items-center justify-center gap-4 bg-black/40 px-4 py-5 backdrop-blur-sm">
+      <div className="flex flex-wrap items-center justify-center gap-3 bg-black/40 px-4 py-4 backdrop-blur-sm sm:gap-4 sm:py-5">
         <div className="flex flex-col items-center gap-1">
           <Button
             type="button"
@@ -274,6 +298,116 @@ const CallOverlay = () => {
           </Button>
           <span className="text-[11px] text-white/70">
             {muted ? "Unmute" : "Mute"}
+          </span>
+        </div>
+
+        {audioOutput.canToggleSpeaker && (
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              type="button"
+              aria-label={
+                audioOutput.speakerOn
+                  ? "Switch to earpiece"
+                  : "Switch to speaker"
+              }
+              aria-pressed={audioOutput.speakerOn}
+              className={`h-12 w-12 rounded-full p-0 ${
+                audioOutput.speakerOn
+                  ? "bg-white text-gray-900 hover:bg-gray-200"
+                  : "bg-white/15 text-white hover:bg-white/25"
+              }`}
+              onClick={audioOutput.toggleSpeaker}
+            >
+              {audioOutput.speakerOn ? (
+                <Volume2 size={20} />
+              ) : (
+                <Volume1 size={20} />
+              )}
+            </Button>
+            <span className="text-[11px] text-white/70">Speaker</span>
+          </div>
+        )}
+
+        <div className="flex flex-col items-center gap-1">
+          {audioOutput.supported || audioOutput.pickerSupported ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                aria-label={`Choose audio output. Current: ${audioOutput.selectedOutputLabel}`}
+                title={audioOutput.selectedOutputLabel}
+              >
+                <Headphones size={20} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="top"
+                align="center"
+                sideOffset={10}
+                className="z-[120] w-64 border-white/10 bg-gray-900 text-white shadow-xl"
+              >
+                <DropdownMenuLabel className="text-white/60">
+                  Audio output
+                </DropdownMenuLabel>
+                <DropdownMenuRadioGroup
+                  value={audioOutput.selectedOutputId || "system-default"}
+                  onValueChange={(value) =>
+                    audioOutput.selectOutput(
+                      value === "system-default" ? "" : value,
+                    )
+                  }
+                >
+                  <DropdownMenuRadioItem
+                    value="system-default"
+                    className="text-white focus:bg-white/10 focus:text-white"
+                  >
+                    System default
+                  </DropdownMenuRadioItem>
+                  {audioOutput.outputs
+                    .filter((device) => device.deviceId)
+                    .map((device, index) => (
+                      <DropdownMenuRadioItem
+                        key={device.deviceId}
+                        value={device.deviceId}
+                        className="text-white focus:bg-white/10 focus:text-white"
+                      >
+                        <span className="truncate">
+                          {getOutputLabel(device, index)}
+                        </span>
+                      </DropdownMenuRadioItem>
+                    ))}
+                </DropdownMenuRadioGroup>
+                {audioOutput.pickerSupported && (
+                  <>
+                    <DropdownMenuSeparator className="bg-white/10" />
+                    <DropdownMenuItem
+                      className="text-white focus:bg-white/10 focus:text-white"
+                      onSelect={() => {
+                        void audioOutput.pickOutput();
+                      }}
+                    >
+                      More devices…
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button
+              type="button"
+              aria-label="Audio output is controlled by your device"
+              className="h-12 w-12 rounded-full bg-white/15 p-0 text-white hover:bg-white/25"
+              onClick={() =>
+                toast.info(
+                  "Audio output is controlled by your browser or device.",
+                )
+              }
+            >
+              <Headphones size={20} />
+            </Button>
+          )}
+          <span className="text-[11px] text-white/70">
+            {audioOutput.supported || audioOutput.pickerSupported
+              ? "Output"
+              : "System audio"}
           </span>
         </div>
 

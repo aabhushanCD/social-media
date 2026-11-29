@@ -46,41 +46,51 @@ const ChatInputs = ({
     }
   };
   return (
-    <div className=" border-t  flex items-center gap-1 p-2 ">
-      <GalleryHorizontal
-        className="cursor-pointer text-gray-600 shrink-0"
-        onClick={handleMedia}
-      />
-      <input
-        type="text"
-        ref={textInputRef}
-        placeholder="Write a message..."
-        className="flex-1 p-2 bg-gray-100 rounded-2xl text-sm focus:outline-none"
-        onFocus={() => {
-          setTimeout(() => {
-            chatContainerRef.current.scrollTop =
-              chatContainerRef.current.scrollHeight;
-          }, 200);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            handleSentMessage();
-          }
-        }}
-      />
-      <input
-        type="file"
-        ref={mediaInputRef}
-        onChange={handleFileChange}
-        hidden
-      />
-      <button
-        className="bg-blue-500 text-white px-4 py-1 rounded-2xl shrink-0 text-sm"
-        onClick={handleSentMessage}
-      >
-        Send
-      </button>
+    <div className="border-t border-slate-200 bg-white">
+      <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-3 py-3 sm:px-4">
+        <button
+          type="button"
+          aria-label="Attach an image"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-blue-600"
+          onClick={handleMedia}
+        >
+          <GalleryHorizontal size={19} />
+        </button>
+
+        <input
+          type="text"
+          ref={textInputRef}
+          placeholder="Write a message..."
+          className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white"
+          onFocus={() => {
+            setTimeout(() => {
+              chatContainerRef.current.scrollTop =
+                chatContainerRef.current.scrollHeight;
+            }, 200);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              handleSentMessage();
+            }
+          }}
+        />
+
+        <input
+          type="file"
+          ref={mediaInputRef}
+          onChange={handleFileChange}
+          hidden
+        />
+
+        <button
+          type="button"
+          className="shrink-0 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 active:bg-blue-800"
+          onClick={handleSentMessage}
+        >
+          Send
+        </button>
+      </div>
     </div>
   );
 };

@@ -21,6 +21,17 @@ export const createMessageController = ({ messageService, userService }) => {
       });
     },
 
+    async getConversationPreviews(req, res) {
+      const conversations = await messageService.getConversationPreviews(
+        getUserId(req),
+      );
+
+      return res.status(200).json({
+        success: true,
+        conversations,
+      });
+    },
+
     async sendMessage(req, res) {
       const newMessage = await messageService.send({
         userId: getUserId(req),
@@ -33,6 +44,20 @@ export const createMessageController = ({ messageService, userService }) => {
         success: true,
         message: "Message sent successfully",
         newMessage,
+      });
+    },
+
+    async deleteMessage(req, res) {
+      const result = await messageService.deleteMessage({
+        userId: getUserId(req),
+        messageId: req.params.messageId,
+        scope: req.query.scope,
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Message deleted",
+        ...result,
       });
     },
 

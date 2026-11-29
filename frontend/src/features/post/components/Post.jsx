@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import CommentSection from "../../comment/CommentSection";
@@ -12,6 +13,7 @@ import PostAction from "./Post/PostAction";
 
 const Post = ({ post, handlePostDelete, inlineComments = false }) => {
   const { currentUser } = useAuth();
+  const navigate = useNavigate();
   const [likes, setLikes] = useState(post.likes ?? []);
   const [comments, setComments] = useState(null);
   const [commentCount, setCommentCount] = useState(post.comments?.length ?? 0);
@@ -74,9 +76,15 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
           handlePostDelete={handlePostDelete}
         />
 
-        <PostContent post={post} />
+        <PostContent
+          post={post}
+          onOpenPost={
+            inlineComments ? undefined : () => navigate(`/post/${post._id}`)
+          }
+        />
 
         <PostLikeCommentCount
+          postId={post._id}
           currentUser={currentUser}
           likes={likes}
           commentCount={commentCount}

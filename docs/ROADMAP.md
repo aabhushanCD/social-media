@@ -96,10 +96,11 @@ flowchart TD
 
 - **Priority:** P0
 - **Complexity:** M
-- **Description:** Configure real SMTP via environment variables, replace Ethereal, make reset tokens single-use and revocable, return generic responses for reset/register/login, invalidate sessions on password change, and add auth-specific throttling.
+- **Status:** Code complete; deployment pending. SMTP env configuration, hashed single-use tokens, email verification, verified email change, generic responses, `tokenVersion` revocation, auth throttling, frontend pages, and unit tests are implemented. A production SMTP provider/domain still must be configured, and existing users must run `npm run backfill:auth-email` before any verified-only policy.
+- **Description:** Configure real SMTP via environment variables, replace Ethereal, make reset tokens single-use and revocable, add email verification and email change, return generic responses for reset/register/login, invalidate sessions on password change, and add auth-specific throttling.
 - **Reason:** Password recovery does not work for real users, reveals registered emails, and allows token reuse. Auth endpoints are unthrottled.
-- **Expected outcome:** A real user receives a working reset email; tokens expire/consume correctly; enumeration is no longer possible; password changes invalidate old sessions.
-- **Affected files/modules:** `Backend/src/modules/auth/auth.mailer.ts`, `auth.service.ts`, `auth.controller.ts`, `auth.routes.ts`, `Backend/src/modules/users/user.model.ts` (token version/reset token fields if adopted), `.env.example`, frontend reset forms.
+- **Expected outcome:** A real user receives working verification/reset email; tokens expire/consume correctly; enumeration is no longer possible; password changes invalidate old sessions.
+- **Affected files/modules:** `Backend/src/modules/auth/*`, `Backend/src/modules/users/user.model.ts`, `Backend/src/shared/auth/verify-token.ts`, `Backend/socketIo.ts`, `.env.example`, `Backend/scripts/backfill-auth-email.ts`, frontend auth/settings pages.
 - **Dependencies:** P0-01; product decision on SMTP provider.
 - **Acceptance criteria:**
   1. SMTP host/port/user/pass/from come from environment variables; no test-account creation.
@@ -108,7 +109,8 @@ flowchart TD
   4. Login/register/reset failures use generic messages and correct status codes.
   5. Auth endpoints are rate limited (or P0-09 is completed in the same release).
   6. Existing access tokens are invalidated after a password change (token version/session strategy).
-- **Testing requirements:** Integration tests for unknown email, reused token, expired token, successful reset, and login after reset. Mock the mailer; never send real email in tests.
+  7. Signup sends a verification link; verification/resend and verified email change work; existing users can be backfilled.
+- **Testing requirements:** Unit tests cover unknown email, reused token, successful reset, verification reuse, and email-change confirmation with a mocked mailer. Add HTTP integration tests when an in-memory Mongo test harness exists.
 
 ## P0-05 — Fix realtime notification handling
 
@@ -345,9 +347,9 @@ flowchart TD
 - **Expected outcome:** Working one-to-one audio/video calls with an explicit lifecycle and safe signaling.
 - **Affected files:** `Backend/socketIo.ts`, `Backend/src/modules/calls/*`, `frontend/src/features/call/*`, `ChatBox.jsx`, `AppRoutes.jsx`, `App.jsx`, docs/calling.
 - **Dependencies:** P0-02.
-- **Acceptance criteria:** Core flow works; TURN is configured and verified; real-device/browser matrix passes; automated signaling/lifecycle tests run in CI; history UI is optional.
+- **Acceptance criteria:** Core flow works; TURN is configured and verified; real-device/browser matrix passes; automated signaling/lifecycle tests run in CI; a dedicated history page is optional.
 - **Testing:** `docs/calling/TESTING_STRATEGY.md`; two-browser manual matrix; TURN relay test; socket integration tests.
-- **Remaining:** TURN deployment, automated tests, history UI, device selectors, multi-instance registry.
+- **Remaining:** TURN deployment, automated socket/E2E tests, dedicated call-history page, microphone device selection, real-device output-routing verification, multi-instance registry.
 
 ## P1-13 — Reliability, accessibility, and observability pass
 
@@ -378,7 +380,7 @@ flowchart TD
 - **Priority:** P1
 - **Complexity:** L
 - **Description:** Install and configure backend (Vitest/Supertest) and frontend (Vitest/RTL) test runners, add fixtures/factories, a test database strategy, and CI test jobs. Start with auth, posts, friends, notifications, and socket auth.
-- **Status:** Partial - 24 backend unit tests exist (calls, settings, preference enforcement); frontend/socket/E2E coverage remains.
+- **Status:** Partial - 38 backend unit tests (calls, messaging, post likes, settings, preference enforcement) and 19 frontend helper tests exist; frontend component/socket/E2E coverage remains.
 - **Reason:** Coverage is partial; most changes are still unverified.
 - **Expected outcome:** A repeatable test suite runs locally and in CI.
 - **Affected files:** `Backend/package.json`, `frontend/package.json`, test config, `.github/workflows/cicd.yml`.
@@ -588,7 +590,7 @@ flowchart TD
 
 - Every P0/P1 task maps to a confirmed defect or missing foundational capability.
 - No task requires a full rewrite; all preserve the current module architecture.
-- P1-12 was implemented as a repair; remaining calling work is tracked in `docs/calling/IMPLEMENTATION_PLAN.md` (TURN, tests, history UI, device selectors).
+- P1-12 was implemented as a repair; remaining calling work is tracked in `docs/calling/IMPLEMENTATION_PLAN.md` (TURN, tests, dedicated history page, device selectors).
 - P3-05 is deferred until scale or calls require it; it is not a prerequisite for the MVP.
 - Confirmed vs potential issues are separated in `docs/TECHNICAL_DEBT.md`; tasks depending on unverified environment facts are marked.
 - No duplicate tasks: rate limiting is P0-09; validation is P1-01; pagination is P1-03; search safety is P1-08; privacy is P1-05.

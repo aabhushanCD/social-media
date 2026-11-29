@@ -23,3 +23,7 @@ export const deletePost = (id) => {
 export const like_dislikePost = (id) => {
   return api.put(`/post/like_dislikePost/${id}`);
 };
+
+export const getPostLikes = (postId) => {
+  return api.get(`/post/getPostLikes/${postId}`);
+};

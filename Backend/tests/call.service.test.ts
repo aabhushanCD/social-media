@@ -7,7 +7,10 @@ import { createCallService } from "../src/modules/calls/call.service.js";
 
 const objectId = () => new mongoose.Types.ObjectId().toString();
 
-const createHarness = ({ areFriends = true } = {}) => {
+const createHarness = ({
+  areFriends = true,
+  history = [] as Array<Record<string, unknown>>,
+} = {}) => {
   const events: Array<{ kind: string; event: string; payload: unknown }> = [];
   const updates: Array<{ callId: string; updates: Record<string, unknown> }> =
     [];
@@ -20,6 +23,7 @@ const createHarness = ({ areFriends = true } = {}) => {
         updates.push({ callId, updates: patch });
         return {};
       },
+      findBetweenUsers: async () => history,
     },
     userService: {
       getById: async (id: string) => ({
@@ -70,6 +74,7 @@ test("service runs the full lifecycle and emits ordered events", async () => {
       "call:incoming",
       "call:accepted",
       "call:connected",
+      "call:history",
       "call:ended",
     ],
   );
@@ -198,4 +203,56 @@ test("unauthorized participants cannot end a call", async () => {
   );
 
   await service.endCall({ userId: callerId, callId: call.callId });
+});
+
+test("finishing a call emits a call history summary", async () => {
+  const { service, events } = createHarness();
+  const callerId = objectId();
+  const receiverId = objectId();
+
+  const call = await service.startCall({
+    callerId,
+    receiverId,
+    type: "audio",
+  });
+
+  await service.endCall({ userId: callerId, callId: call.callId });
+
+  const historyEvent = events.find((event) => event.event === "call:history");
+  const payload = historyEvent?.payload as
+    | {
+        callerId: string;
+        receiverId: string;
+        status: string;
+        type: string;
+      }
+    | undefined;
+
+  assert.ok(historyEvent);
+  assert.equal(payload?.callerId, callerId);
+  assert.equal(payload?.receiverId, receiverId);
+  assert.equal(payload?.status, "ended");
+  assert.equal(payload?.type, "audio");
+});
+
+test("conversation history validates the peer and returns the pair history", async () => {
+  const history = [
+    {
+      callId: "call-1",
+      callerId: objectId(),
+      receiverId: objectId(),
+      type: "audio",
+      status: "ended",
+    },
+  ];
+  const { service } = createHarness({ history });
+  const userId = objectId();
+
+  const calls = await service.getConversationHistory(userId, objectId());
+  assert.deepEqual(calls, history);
+
+  await assert.rejects(
+    () => service.getConversationHistory(userId, "not-an-id"),
+    /receiver id/,
+  );
 });

@@ -97,6 +97,23 @@ export const createCallService = ({
       durationSeconds,
     });
 
+    if (finished) {
+      realtime.emitToUsers(
+        [finished.callerId, finished.receiverId],
+        "call:history",
+        {
+          callId,
+          callerId: finished.callerId,
+          receiverId: finished.receiverId,
+          type: finished.type,
+          status,
+          startedAt: new Date(finished.startedAt).toISOString(),
+          endedAt: new Date(now).toISOString(),
+          durationSeconds,
+        },
+      );
+    }
+
     return finished;
   };
 
@@ -416,6 +433,11 @@ export const createCallService = ({
 
     async getHistory(userId) {
       return callRepository.findForUser(userId);
+    },
+
+    async getConversationHistory(userId, peerId) {
+      const targetId = assertReceiverId(peerId);
+      return callRepository.findBetweenUsers(userId, targetId);
     },
   };
 

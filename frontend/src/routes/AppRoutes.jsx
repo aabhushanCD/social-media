@@ -13,6 +13,10 @@ import Messanger from "@/features/message/Messanger";
 import OtherProfile from "@/features/profile/OtherProfile";
 import ForgetPassword from "@/features/auth/pages/ForgetPasswordPage";
 import ResetPassword from "@/features/auth/pages/ResetPasswordPage";
+import CheckEmailPage from "@/features/auth/pages/CheckEmailPage";
+import VerifyEmailPage from "@/features/auth/pages/VerifyEmailPage";
+import ConfirmEmailChangePage from "@/features/auth/pages/ConfirmEmailChangePage";
+import LegacyResetPage from "@/features/auth/pages/LegacyResetPage";
 import NotificationPage from "@/features/notification/NotificationPage";
 
 import SettingLayout from "@/features/settings/components/SettingLayout";
@@ -86,13 +90,13 @@ const AppRoutes = () => {
             </PublicRoutes>
           }
         />
+        <Route path="/reset/:id/:token" element={<LegacyResetPage />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
+        <Route path="/check-email" element={<CheckEmailPage />} />
+        <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
         <Route
-          path="/reset/:id/:token"
-          element={
-            <PublicRoutes>
-              <ResetPassword />
-            </PublicRoutes>
-          }
+          path="/confirm-email-change/:token"
+          element={<ConfirmEmailChangePage />}
         />
 
         <Route
