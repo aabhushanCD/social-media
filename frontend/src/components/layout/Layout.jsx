@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
+import EmailVerificationBanner from "@/features/auth/components/EmailVerificationBanner";
+
 import Navbar from "../NavBar/Navbar";
 import MobileNav from "../NavBar/MobileNav";
 import LeftSideBar from "../LeftSideBar";
@@ -26,6 +28,9 @@ const Layout = () => {
 
         {/* Main Content */}
         <main className="min-w-0 flex-1 bg-gray-50 px-3 pb-24 pt-3 sm:px-4 sm:pt-4 md:pb-6">
+          <div className="mx-auto w-full max-w-7xl">
+            <EmailVerificationBanner />
+          </div>
           <Suspense
             fallback={
               <div className="flex justify-center items-center py-20">

@@ -6,6 +6,11 @@ export const createCallRouter = ({ callController, verifyToken }) => {
 
   router.get("/ice", verifyToken, asyncHandler(callController.getIceServers));
   router.get("/history", verifyToken, asyncHandler(callController.getHistory));
+  router.get(
+    "/history/:peerId",
+    verifyToken,
+    asyncHandler(callController.getConversationHistory),
+  );
 
   return router;
 };

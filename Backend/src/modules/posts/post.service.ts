@@ -166,5 +166,39 @@ export const createPostService = ({
         liked: !liked,
       };
     },
+
+    async getLikes(
+      postId: string,
+      { limit }: { limit?: string | number } = {},
+    ) {
+      assertObjectId(postId, "post id");
+
+      const parsedLimit = Number.parseInt(String(limit), 10);
+      const safeLimit =
+        Number.isFinite(parsedLimit) && parsedLimit > 0
+          ? Math.min(parsedLimit, 100)
+          : 50;
+
+      const result = await postRepository.findLikes(postId, {
+        limit: safeLimit,
+      });
+
+      if (!result) {
+        throw new NotFoundError("Post not found");
+      }
+
+      const users = result.users.map((user) => ({
+        _id: user._id,
+        name: user.name || "User",
+        imageUrl: user.imageUrl || "",
+      }));
+
+      return {
+        total: result.total,
+        returned: users.length,
+        hasMore: result.total > users.length,
+        users,
+      };
+    },
   };
 };

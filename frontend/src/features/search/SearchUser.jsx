@@ -1,7 +1,11 @@
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "@/features/auth/authContext";
+
 const SearchUser = ({ data, setOpen, onNavigate }) => {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const isOwnProfile = String(currentUser?.userId) === String(data._id);
 
   return (
     <button
@@ -10,7 +14,7 @@ const SearchUser = ({ data, setOpen, onNavigate }) => {
       onClick={() => {
         setOpen(false);
         onNavigate?.();
-        navigate(`/user/profile/${data._id}`);
+        navigate(isOwnProfile ? "/profile" : `/user/profile/${data._id}`);
       }}
     >
       <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gray-200">

@@ -150,8 +150,8 @@ const Security = () => {
             </button>
 
             <p className="text-xs text-gray-500">
-              Use at least 8 characters. Password reset email is still a
-              prototype feature and may not deliver to real inboxes.
+              Use at least 8 characters. If you forget it, request a reset link
+              from the login page.
             </p>
           </div>
         </SettingsCard>
@@ -160,8 +160,8 @@ const Security = () => {
       <div className="mt-5 flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
         <ShieldCheck className="mt-0.5 shrink-0 text-blue-600" size={18} />
         <p className="text-xs leading-relaxed text-blue-900">
-          Password changes sign you out. Existing sessions on other devices are
-          not revoked yet because the app does not maintain a session store.
+          Changing your password signs out every existing session, including
+          other devices, and requires you to log in again.
         </p>
       </div>
     </div>

@@ -153,6 +153,7 @@ const createAuthHarness = async () => {
         savedPassword = next;
       },
     },
+    authTokenRepository: {},
     authMailer: {},
   });
 

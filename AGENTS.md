@@ -16,8 +16,8 @@ Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, fri
 - `Backend/npm run typecheck` passes.
 - `Backend/npm run format:check`, `npm run lint`, and `npm test` pass.
 - `frontend/npm run format:check` and `npm run lint` pass with warnings only (0 errors).
-- Backend unit tests exist for calls, settings, and preference enforcement (`cd Backend && npm test`, 24 passing). There are no frontend component or browser/WebRTC tests yet.
-- CI runs backend format/lint/typecheck/build/test and frontend format/lint/build.
+- Backend unit tests exist for auth email flows, calls, messaging, post likes, settings, and preference enforcement (`cd Backend && npm test`, 43 passing). Frontend unit tests cover call audio-output and message-timeline helpers (`cd frontend && npm test`, 19 passing); there are no component or browser/WebRTC tests yet.
+- CI runs backend format/lint/typecheck/build/test and frontend format/lint/build/test.
 - `Backend/public/uploads/` contains committed user media. Do not add to it or commit uploads.
 - The `docs/` knowledge base exists and is the source of truth for behavior.
 
@@ -81,9 +81,10 @@ npm run dev
 npm run format:check  # Prettier
 npm run lint          # ESLint
 npm run build
+npm test              # Node test runner
 ```
 
-Backend `npm test` runs the call unit tests. Frontend tests are not configured yet. If you add tests, add the script and CI job in the same change.
+Backend `npm test` runs the call/message/settings unit tests. Frontend `npm test` runs the call audio-output and message-timeline helper tests. Keep the script and CI step in sync when adding tests.
 
 ## 6. Hard Rules
 
@@ -161,14 +162,15 @@ Backend `npm test` runs the call unit tests. Frontend tests are not configured y
 
 Do not assume these work:
 
-- **Password reset:** uses Ethereal test SMTP; tokens reusable; enumeration.
+- **Auth email:** code uses configurable SMTP and hashed single-use tokens (verification/reset/email change), but production credentials/domain verification are not configured. Without `SMTP_HOST`, non-production logs links instead of sending. Existing users need `npm run backfill:auth-email` before any verified-only policy.
 - **Uploads:** no MIME/size validation; temp/orphan cleanup gaps.
 - **Post edit UI:** Backend endpoints exist, but the edit action is hidden because no edit modal is implemented.
-- **Calling:** core one-to-one flow is implemented; TURN, real-device/browser tests, history UI, and multi-instance registry remain. See `docs/calling/`.
-- **Settings:** account/privacy/security/notification pages are implemented; password change does not revoke other sessions; email change, 2FA, and account deletion are absent.
+- **Calling:** core one-to-one flow is implemented; inline call history is shown in chat, but a dedicated history page, TURN, real-device/browser tests, and multi-instance registry remain. See `docs/calling/`.
+- **Messaging:** text/media plus call history and soft deletion work; no pagination, read receipts, unread counts, or media-asset deletion after delete-for-everyone.
+- **Settings:** account/privacy/security/notification pages are implemented; password reset/change and email change revoke older sessions via `tokenVersion`; 2FA and account deletion are absent.
 - **Friend lifecycle:** no remove/decline/block endpoints; Decline button is dead.
 - **Dead links/routes:** `/timeline`, `/account`, `/search`.
-- **README claims:** refresh tokens, privacy, hashtags, bookmarks, typing/read/online, grouped notifications, rate limiting/sanitization/roles, admin/moderation — not implemented.
+- **README claims:** refresh tokens, privacy, hashtags, bookmarks, typing/read/online, grouped notifications, global rate limiting/sanitization/roles, admin/moderation — not implemented. Email verification and auth-only (in-memory) throttling are implemented.
 
 ## 9. Safe Feature Workflow
 
@@ -192,6 +194,7 @@ Before declaring done:
 - [ ] `cd Backend && npm run build` passes.
 - [ ] `cd frontend && npm run lint` passes (or the pre-existing error is unchanged and noted).
 - [ ] `cd frontend && npm run build` passes.
+- [ ] `cd frontend && npm test` passes when touching call media/output logic.
 - [ ] Relevant tests added and run (or documented exception); run `cd Backend && npm test` when touching calls.
 - [ ] Authorization verified with a second user for access-controlled changes.
 - [ ] Error/empty/loading paths checked.

@@ -84,15 +84,61 @@ export const createAuthController = ({ authService }) => {
     },
 
     async resetPassword(req, res) {
-      const newPass =
-        req.body?.newPass ??
-        req.body?.password ??
-        (typeof req.body === "string" ? req.body : undefined);
-
       const result = await authService.resetPassword({
-        id: req.params.id,
         token: req.params.token,
-        newPass,
+        newPassword:
+          req.body?.newPassword ?? req.body?.newPass ?? req.body?.password,
+      });
+
+      res.cookie("accessToken", "", {
+        ...cookieOptions(),
+        maxAge: 0,
+      });
+
+      return res.status(200).json({ success: true, ...result });
+    },
+
+    async legacyResetPassword(_req, res) {
+      return res.status(410).json({
+        success: false,
+        message:
+          "This reset link is no longer valid. Please request a new one.",
+      });
+    },
+
+    async verifyEmail(req, res) {
+      const result = await authService.verifyEmail({
+        token: req.body?.token,
+      });
+
+      return res.status(200).json({ success: true, ...result });
+    },
+
+    async resendVerification(req, res) {
+      const result = await authService.resendVerification({
+        email: req.body?.email,
+      });
+
+      return res.status(200).json({ success: true, ...result });
+    },
+
+    async requestEmailChange(req, res) {
+      const result = await authService.requestEmailChange({
+        userId: getUserId(req),
+        newEmail: req.body?.newEmail,
+      });
+
+      return res.status(200).json({ success: true, ...result });
+    },
+
+    async confirmEmailChange(req, res) {
+      const result = await authService.confirmEmailChange({
+        token: req.body?.token,
+      });
+
+      res.cookie("accessToken", "", {
+        ...cookieOptions(),
+        maxAge: 0,
       });
 
       return res.status(200).json({ success: true, ...result });

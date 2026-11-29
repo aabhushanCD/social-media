@@ -21,25 +21,25 @@
 
 ## 1. Authentication & Account Management
 
-### 1.1 Register — Status 1
+### 1.1 Register - Status 1
 
-- **Description:** Create an account with name, email, password.
-- **Implementation:** `Backend/src/modules/auth/auth.service.ts` validates required fields and password length, checks duplicate email, bcrypt-hashes (cost 10), creates User. `auth.controller.ts` returns 201. UI: `frontend/src/features/auth/components/SignupForm.jsx` + `pages/SignupPage.jsx`, through `authContext.register`.
+- **Description:** Create an account with name, email, password and send a verification email.
+- **Implementation:** `auth.service.ts` normalizes/validates email, checks duplicates, bcrypt-hashes (cost 10), creates an unverified User, issues a hashed 24-hour verification token, and sends the verification link through `auth.mailer.ts`. Duplicate emails return the same generic response. UI: `SignupForm.jsx` + `SignupPage.jsx` → `/check-email`.
 - **API:** `POST /api/auth/register` (public).
-- **Database:** `User` (`name`, `email`, `password`).
-- **Limitations:** No email verification, no email format validation server-side, no name length limit, no case-insensitive email normalization, duplicate-email response enables account enumeration.
-- **Missing:** Verification, password-strength policy, Terms acceptance, rate limiting.
-- **Improvements:** Normalize email, add Zod validation, generic duplicate response, send verification email.
+- **Database:** `User` (`name`, `email`, `password`, `emailVerifiedAt`), `AuthToken` (`email_verification`).
+- **Limitations:** Unverified users can still log in; verification is encouraged via a banner rather than enforced. Existing users require the backfill script to be marked verified.
+- **Missing:** Verified-only login or sensitive-action gating, password-strength policy, Terms acceptance.
+- **Improvements:** Add stronger password policy and optional verified-only gating.
 
-### 1.2 Login — Status 1
+### 1.2 Login - Status 1
 
 - **Description:** Email/password login with httpOnly JWT cookie.
-- **Implementation:** `auth.service.ts` compares bcrypt hash, signs `{userId, purpose:"access"}` for 1 day, sets `accessToken` cookie via `auth.controller.ts`. UI: `LoginForm.jsx`.
+- **Implementation:** `auth.service.ts` normalizes the email, compares bcrypt hashes, signs `{userId, purpose:"access", tokenVersion}` for 1 day, sets the cookie via `auth.controller.ts`. UI: `LoginForm.jsx`.
 - **API:** `POST /api/auth/login` (public).
 - **Database:** `User`.
-- **Limitations:** Invalid email/password both return 400 with distinct messages; no rate limiting or lockout; no refresh token; no "remember me".
-- **Missing:** Throttling, generic credential errors, account lockout, 2FA.
-- **Improvements:** Return 401 with a generic message, add rate limiting, add refresh-token rotation.
+- **Limitations:** No refresh token, account lockout, or 2FA; auth route limits are in-memory/single-instance.
+- **Missing:** Refresh-token rotation, account lockout, 2FA.
+- **Improvements:** Add short-lived access tokens with rotating refresh tokens; move rate limits to a shared store.
 
 ### 1.3 Session Check and Route Protection — Status 1
 
@@ -57,19 +57,19 @@
 - **Implementation:** `auth.controller.ts` validates the user still exists via `authService.logout`, then sets an expired cookie. UI: Navbar/MenuBar call `logout()`.
 - **API:** `POST /api/auth/logout` (auth).
 - **Database:** `User` existence check.
-- **Limitations:** No server-side revocation; a stolen JWT remains valid until expiry. Clearing the cookie is the only effect.
-- **Missing:** Token revocation/versioning.
-- **Improvements:** Add `tokenVersion` to User and include it in JWT; increment on logout/password change.
+- **Limitations:** Logout clears the cookie but does not increment `tokenVersion`, so a copied JWT stays valid until expiry. `tokenVersion` revocation is used for password reset/change and email change.
+- **Missing:** Per-session revocation list.
+- **Improvements:** Store session IDs and revoke individual sessions on logout.
 
 ### 1.5 Password Reset — Status 2
 
 - **Description:** Request a reset link by email and set a new password.
-- **Implementation:** `auth.service.ts` signs a 15-minute `password-reset` JWT and calls `auth.mailer.ts`, which creates an **Ethereal test SMTP account per request** and prints a preview URL to the server log. Reset verifies token purpose/user match, then hashes the new password. UI: `ForgetPasswordForm.jsx`, `ResetPasswordForm.jsx`, `auth.service.js`.
-- **API:** `POST /api/auth/sendPassResetMail`, `POST /api/auth/reset/:id/:token` (public).
-- **Database:** `User.password`.
-- **Limitations:** Real users never receive the email in production; reset tokens are reusable until expiry; endpoint reveals whether an email exists; no rate limiting; token is passed in the URL.
-- **Missing:** Production SMTP, single-use tokens, invalidate on password change, generic responses, audit trail.
-- **Improvements:** Configurable SMTP, store token hash/`jti` with expiry, consume on use, rate limit, generic "if the account exists…" response.
+- **Implementation:** `auth.service.ts` issues a random 32-byte token, stores only its SHA-256 hash in `AuthToken`, expires it after 30 minutes, and emails `/reset-password/:token` through configurable SMTP (`auth.mailer.ts`). Reset consumes the token, hashes the new password, increments `tokenVersion`, and clears the cookie. Requests always return a generic response. UI: `ForgetPasswordForm.jsx`, `ResetPasswordForm.jsx`, `auth.service.js`. Legacy `/reset/:id/:token` links render a "link expired" page and return 410.
+- **API:** `POST /api/auth/sendPassResetMail`, `POST /api/auth/reset-password/:token` (public).
+- **Database:** `User.password`, `User.tokenVersion`, `AuthToken` (`password_reset`).
+- **Limitations:** Production delivery depends on SMTP credentials/domain verification; tokens travel in URLs; no email queue or delivery monitoring.
+- **Missing:** Verified production SMTP deployment, delivery audit/queue.
+- **Improvements:** Add a transactional email queue and delivery monitoring.
 
 ### 1.6 Refresh Tokens — Status 6
 
@@ -77,19 +77,26 @@
 - **Reality:** Only a 1-day access cookie exists. No refresh endpoint, token, or rotation.
 - **Improvement:** Implement short-lived access + rotating refresh token, or remove the claim.
 
-### 1.7 Email Verification — Status 6
+### 1.7 Email Verification - Status 1
 
-- No verification token, field, endpoint, or email.
-- **Improvement:** Add `emailVerified`, verification tokens, resend flow, and gate sensitive actions.
+- **Description:** Verify a new account's email from a single-use link.
+- **Implementation:** Register/resend issue a hashed 24-hour `email_verification` token and email `/verify-email/:token`. `VerifyEmailPage.jsx` calls `POST /api/auth/verify-email`; `CheckEmailPage.jsx` resends. A banner prompts unverified users after login.
+- **API:** `POST /api/auth/verify-email`, `POST /api/auth/resend-verification` (public).
+- **Database:** `User.emailVerifiedAt`, `AuthToken`.
+- **Limitations:** Login is allowed before verification; existing users need the auth-email backfill to be marked verified; resend responses are generic.
+- **Missing:** Verified-only access policy and email delivery monitoring.
+- **Improvements:** Decide whether sensitive actions or all login require verification.
 
 ### 1.8 Roles / Admin Access — Status 6
 
 - README claims role-based access, but there is no role field or authorization middleware. All authenticated users are equivalent.
 - **Improvement:** Add a role field and a `requireRole()` middleware only when an admin surface is actually built.
 
-### 1.9 Rate Limiting / Input Sanitization — Status 6
+### 1.9 Rate Limiting / Input Sanitization — Status 3
 
-- README claims rate limiting and XSS sanitization. Neither exists. React escapes rendered text, which limits reflected XSS, but there is no server-side sanitization, regex escaping, helmet, or rate limiter.
+- Auth routes use an in-memory fixed-window limiter (`shared/http/rate-limit.ts`): 20 attempts/10 min for login, register, reset, verify, and email-change confirm; 8 requests/15 min for reset/verification/email-change email sends.
+- **Limitations:** The limiter is per-process and resets on restart, so it does not protect multi-instance deployments. No global limiter, helmet, or server-side sanitization exists; React escaping is the main XSS mitigation.
+- **Improvements:** Move limits to a shared store and add global request limits.
 
 ---
 
@@ -121,9 +128,9 @@
 - **Implementation:** `EditProfile.jsx` builds multipart form; `profile.service.ts` validates fields, uploads avatar, updates name/bio/phone/address, returns mapped auth user; context is updated.
 - **API:** `PUT /api/auth/updateProfile` (also `/api/profile/updateProfile`) (auth, multipart field `profile`).
 - **Database:** `User`.
-- **Limitations:** Name cannot be cleared; old avatar remains in Cloudinary; no email editing (needs verification); error handling in the old edit modal uses `error.message` instead of the server message.
+- **Limitations:** Name cannot be cleared; old avatar remains in Cloudinary; email is managed separately in Settings → Account through a verified email-change flow (not this form); error handling in the old edit modal uses `error.message` instead of the server message.
 - **Missing:** Avatar removal, cache invalidation.
-- **Improvements:** Delete replaced avatar, return a fully normalized user DTO, migrate email change to a verified flow.
+- **Improvements:** Delete replaced avatar and return a fully normalized user DTO.
 
 ### 2.4 Highlights — Status 2
 
@@ -138,12 +145,12 @@
 ### 2.5 Settings Pages — Status 1
 
 - **Description:** Responsive settings shell with Account, Privacy, Security, and Notification sections.
-- **Implementation:** `SettingLayout.jsx` + `ASidebar.jsx` (sticky header, desktop sidebar, mobile tabs); `Account.jsx` edits name/bio/phone/address/avatar; `Security.jsx` changes the password; `Privacy.jsx` edits profile visibility, friend requests, and message privacy; `Notification.jsx` toggles like/comment notifications. Shared pieces live in `SettingsUI.jsx`; API calls in `settings.service.js`.
-- **API:** `PUT /api/profile/updateProfile`, `PUT /api/auth/changePassword`, `GET /api/settings`, `PATCH /api/settings/privacy`, `PATCH /api/settings/notifications`.
-- **Database:** `User`, `User.preferences`.
-- **Limitations:** Password change signs out only the current browser; other JWTs remain valid until expiry (P0-04). No email change, 2FA, session/device list, account deletion, or data export. Preferences cover only enforceable in-app behavior.
-- **Missing:** Session revocation, email verification flow, account deletion/export.
-- **Improvements:** Add token versioning and a session store; expand notification types when friend/message/call notifications are persisted.
+- **Implementation:** `SettingLayout.jsx` + `ASidebar.jsx` (sticky header, desktop sidebar, mobile tabs); `Account.jsx` edits name/bio/phone/address/avatar, shows verification state, resends verification, and starts a verified email change; `Security.jsx` changes the password; `Privacy.jsx` edits profile visibility, friend requests, and message privacy; `Notification.jsx` toggles like/comment notifications. Shared pieces live in `SettingsUI.jsx`; API calls in `settings.service.js` and `auth.service.js`.
+- **API:** `PUT /api/profile/updateProfile`, `PUT /api/auth/changePassword`, `POST /api/auth/resend-verification`, `POST /api/auth/request-email-change`, `GET /api/settings`, `PATCH /api/settings/privacy`, `PATCH /api/settings/notifications`.
+- **Database:** `User`, `User.preferences`, `AuthToken`.
+- **Limitations:** Password/email changes increment `tokenVersion` and sign out every existing session, but there is no per-device session list. No 2FA, account deletion, or data export. Preferences cover only enforceable in-app behavior.
+- **Missing:** Session/device list, 2FA, account deletion/export.
+- **Improvements:** Add a session store; expand notification types when friend/message/call notifications are persisted.
 
 ### 2.6 Cover Photo, Phone, Address — Status 6 / 1
 
@@ -174,15 +181,15 @@
 - **Missing:** Cursor pagination, ranking, refresh, pull-to-refresh, per-post realtime updates.
 - **Improvements:** Add indexes and cursor pagination; return populated creator on create.
 
-### 3.3 Like/Unlike Post — Status 1
+### 3.3 Like/Unlike Post - Status 1
 
-- **Description:** Toggle a like with optimistic UI.
-- **Implementation:** `PostAction.jsx` optimistically updates local likes, calls API, rolls back on failure; backend `$addToSet`/`$pull`, emits `post.liked` for notifications.
-- **API:** `PUT /api/post/like_dislikePost/:postId` (auth).
-- **Database:** `Post.likes[]`.
-- **Limitations:** No like-list UI; likes array is unbounded; no rate limiting; concurrent toggles can race.
-- **Missing:** Likers modal, reaction types.
-- **Improvements:** Return a canonical `liked` boolean + count, add indexes/limits for likers.
+- **Description:** Toggle a like with optimistic UI and see who liked the post.
+- **Implementation:** `PostAction.jsx` optimistically updates local likes, calls API, rolls back on failure; backend `$addToSet`/`$pull`, emits `post.liked` for notifications. `PostLikeCommentCount.jsx` opens `PostLikesDialog.jsx`, which loads the liker list and links each user to their profile.
+- **API:** `PUT /api/post/like_dislikePost/:postId`, `GET /api/post/getPostLikes/:postId` (auth).
+- **Database:** `Post.likes[]` (user IDs; no like timestamps).
+- **Limitations:** The likes array is unbounded; the list is limited to 50 by default (max 100); ordering is approximate because likes have no timestamps; no reaction types; concurrent toggles can race.
+- **Missing:** Reaction types, exact like timestamps, infinite-scroll liker list.
+- **Improvements:** Store like events/subdocuments with timestamps and add indexes/pagination for likers.
 
 ### 3.4 Comments (Create/List) — Status 1
 
@@ -340,27 +347,28 @@
 
 ## 5. Messaging and Calls
 
-### 5.1 One-to-One Messaging — Status 1
+### 5.1 One-to-One Messaging - Status 1
 
-- **Description:** Send text and/or media to another user; load conversation history.
-- **Implementation:** `Messanger.jsx` lists friends; `ChatBox.jsx` loads history and appends socket messages; `ChatInputs.jsx` sends multipart; backend validates receiver and content, uploads media, persists, emits realtime.
-- **API:** `GET /api/message/:receiverId`, `POST /api/message/sent/to/:receiverId` (auth, multipart `text`, `media`).
-- **Database:** `Messenger`.
-- **Limitations:** Messaging is open unless the receiver sets `messagePrivacy` to friends-only, in which case non-friends get 403; no pagination (full history); no unread/read state; no message edit/delete; no typing; sender relies on socket echo; no retry/offline queue; `media` stores only a URL (not publicId/type), so deletion/cleanup is impossible.
-- **Missing:** Conversation model, read receipts, unread counts, pagination, message deletion, attachments beyond a single file.
-- **Improvements:** Add conversation/participant model, cursor pagination, recipient policy, local append + socket dedupe.
+- **Description:** Send text and/or media to another user, load conversation history, see inline call events, and delete messages.
+- **Implementation:** `Messanger.jsx` lists friends; `ChatBox.jsx` loads messages plus peer call history, merges them into one timeline, and handles realtime updates; `ChatChats.jsx` adds message actions; `CallHistoryItem.jsx` renders call rows; `MessangerBox.jsx` shows latest-message previews; `ChatInputs.jsx` sends multipart. Backend validates receiver/content, uploads media, persists, emits realtime, and supports soft deletion.
+- **API:** `GET /api/message/conversations`, `GET /api/message/:receiverId`, `POST /api/message/sent/to/:receiverId`, `DELETE /api/message/:messageId?scope=me|everyone`, `GET /api/call/history/:peerId` (auth).
+- **Database:** `Messenger`, `Call`.
+- **Limitations:** Messaging is open unless the receiver sets `messagePrivacy` to friends-only; no pagination (full history); no unread/read state; no message editing; no typing; sender relies on socket echo; no retry/offline queue; `media` stores only a URL (not publicId/type), so Cloudinary assets remain after delete-for-everyone.
+- **Missing:** Conversation model, read receipts, unread counts, pagination, attachments beyond a single file.
+- **Improvements:** Add conversation/participant model, cursor pagination, local append + socket dedupe, and media-asset deletion.
 
 ### 5.2 Realtime Delivery — Status 2
 
-- **Implementation:** `realtime.service.ts` emits `newMessage` to both rooms and `newMessageNotify` to the receiver; `ChatBox` listens for `newMessage`.
-- **Limitations:** Socket identity is unauthenticated; messages are not delivered if the recipient is offline (only persisted); no delivery/read acknowledgment.
+- **Implementation:** `realtime.service.ts` emits `newMessage` to both rooms, `newMessageNotify` to the receiver, `message:deleted` for message deletion, and `call:history` when a call reaches a terminal state; `ChatBox` listens for all three.
+- **Limitations:** Socket identity is authenticated by cookie, but messages are not delivered if the recipient is offline (only persisted); no delivery/read acknowledgment.
 - **Improvement:** Authenticate sockets, add ack IDs, persist delivery status.
 
-### 5.3 Conversation List — Status 2
+### 5.3 Conversation List - Status 2
 
-- **Implementation:** `MessangerBox.jsx` lists friends fetched from `/friend/getAllFriends`, with inert search and tabs ("All/Unread/Groups/Communities").
-- **Limitations:** No last message, timestamp, unread badge, pinning, or sorting by activity; no groups.
-- **Improvement:** Add a conversations endpoint with last message/unread counts.
+- **Implementation:** `MessangerBox.jsx` lists friends fetched from `/friend/getAllFriends` and shows the latest visible message per peer from `/api/message/conversations`; realtime `newMessage`/`message:deleted` events update the preview. Search and tabs ("All/Unread/Groups/Communities") are visual only.
+- **API:** `GET /api/message/conversations`.
+- **Limitations:** No timestamp, unread badge, pinning, or sorting by activity; tabs are not functional; no groups.
+- **Improvement:** Add timestamp/unread counts, sort by latest activity, and make the tabs real.
 
 ### 5.4 Typing Indicator — Status 6
 
@@ -388,8 +396,8 @@
 - **Implementation:** `CallProvider.jsx` owns call state/media/peer/socket handling; `CallOverlay.jsx` renders incoming/outgoing/active UI; `ChatBox.jsx` starts audio/video calls. Backend `src/modules/calls/*` provides an authenticated, server-authoritative registry, lifecycle service, persistence, and signaling handlers.
 - **API/socket:** `GET /api/call/ice`, `GET /api/call/history`; socket events `call:start`, `call:accept`, `call:reject`, `call:end`, `call:connected`, `webrtc:offer`, `webrtc:answer`, `webrtc:ice` and corresponding server events.
 - **Database:** `calls` collection with caller/receiver/type/status/timestamps/duration/reason.
-- **Limitations:** TURN must be configured for restrictive networks; call history has no UI; no audio input/output device selection; no group calls/screen share; in-memory registry is single-instance; only backend unit tests exist; socket disconnect ends the call rather than resyncing.
-- **Improvement:** Deploy TURN, add history/missed-call UI, device selectors, automated signaling/E2E tests, and a Redis-backed registry for multi-instance.
+- **Limitations:** TURN must be configured for restrictive networks; inline call history is available in chat but there is no dedicated call-history page; output routing is browser-dependent (`setSinkId`) and microphone selection is missing; iOS Safari uses the system route; no group calls/screen share; in-memory registry is single-instance; backend call/settings tests and frontend helper tests exist, but no socket/E2E tests; socket disconnect ends the call rather than resyncing.
+- **Improvement:** Deploy TURN, add a dedicated history/missed-call page, microphone selection, automated signaling/E2E tests, and a Redis-backed registry for multi-instance.
 - **Docs:** See `docs/calling/`.
 
 ### 5.9 Group Chat — Status 6 / 3
@@ -507,7 +515,7 @@
 
 ### 9.1 Automated Tests — Status 6
 
-- Backend unit tests exist for calls, settings, and preference enforcement (`npm test`, 24 passing). There are no frontend component or browser/WebRTC tests; the CI workflow now runs backend typecheck/build/test and frontend lint/build.
+- Backend unit tests exist for calls, settings, messaging, post likes, and preference enforcement (`npm test`, 38 passing); frontend unit tests cover call audio-output helpers and message timeline helpers (`npm test`, 19 passing). There are no frontend component or browser/WebRTC tests; CI runs backend typecheck/build/test and frontend lint/build/test.
 - **Improvement:** Add Vitest + Supertest for API/service tests and React Testing Library for critical UI; start with auth, posts, friends, notifications, and socket auth.
 
 ### 9.2 CI — Status 1
@@ -564,12 +572,12 @@
 
 | Status | Features |
 |---|---|
-| **1 Fully implemented (basic)** | Register, login, session guard, create post, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
-| **2 Partial** | Logout, password reset, edit profile, highlights, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs |
+| **1 Fully implemented (basic)** | Register, login, session guard, email verification, password reset, verified email change, create post, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
+| **2 Partial** | Logout, edit profile, highlights, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs, auth email delivery (SMTP credentials pending) |
 | **3 UI only** | Settings privacy/security/notification pages, bookmarks icon, dark mode, group tabs |
 | **4 API only** | Post edit backend, post search, block field |
 | **5 Broken/inconsistent** | Settings forms, branding/metadata |
-| **6 Not implemented** | Refresh tokens, email verification, roles, rate limiting/sanitization, privacy, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, tests, observability, jobs, migrations |
+| **6 Not implemented** | Refresh tokens, roles, global rate limiting/sanitization, privacy, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, component/protocol tests, observability, jobs, migrations |
 | **7 Redundant** | Unused socket module, duplicate skeletons, dead friend service, unused dependencies, duplicate mounts/endpoints |
 
 ---
@@ -615,7 +623,7 @@ flowchart TD
 | README claim | Reality |
 |---|---|
 | JWT with refresh tokens | Access cookie only; no refresh |
-| Reset password via email | Implemented with Ethereal test SMTP; no real delivery |
+| Reset password via email | Implemented with SMTP env config and hashed single-use tokens; real delivery needs production credentials |
 | Cover photo | No field, no UI |
 | Hashtags | Not implemented |
 | Save/bookmark posts | Not implemented (icon only) |

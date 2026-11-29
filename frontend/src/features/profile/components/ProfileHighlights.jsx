@@ -28,6 +28,7 @@ const ProfileHighlights = ({ myPost }) => {
     try {
       if (!highlightMemo) {
         toast.error("Please write a memo");
+        setLoading(false);
         return;
       }
       const data = {
@@ -45,6 +46,7 @@ const ProfileHighlights = ({ myPost }) => {
       fetchHighlights(); // refresh highlights
     } catch (error) {
       console.error(error);
+      setLoading(false);
       toast.error("Failed to add highlight");
     }
   };
@@ -57,8 +59,12 @@ const ProfileHighlights = ({ myPost }) => {
         setHighlights(res.data.highlights);
       }
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to fetch highlights");
+      setHighlights([]);
+
+      if (error.response?.status !== 404) {
+        console.error(error);
+        toast.error("Failed to fetch highlights");
+      }
     }
   };
   useEffect(() => {
@@ -67,38 +73,46 @@ const ProfileHighlights = ({ myPost }) => {
   return (
     <>
       {/* HIGHLIGHTS ROW */}
-      <div className="flex gap-4 w-100 md:w-full p-4 overflow-x-auto scrollbar-thin">
-        {/* ADD HIGHLIGHT */}
-        <div
-          onClick={handleAddHighlight}
-          className="flex flex-col items-center gap-1 cursor-pointer"
-        >
-          <div className="w-20 h-20 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center hover:bg-gray-100 transition">
-            <span className="text-2xl text-gray-500">+</span>
-          </div>
-          <span className="text-xs text-gray-600">New</span>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Highlights</h2>
+          <span className="text-[11px] text-slate-400">Tap + to add</span>
         </div>
 
-        {/* EXISTING HIGHLIGHTS */}
-        {highlights.map((h, i) => (
-          <div
-            key={i}
-            className="flex flex-col items-center gap-1 cursor-pointer"
+        <div className="flex gap-4 overflow-x-auto pb-1">
+          {/* ADD HIGHLIGHT */}
+          <button
+            type="button"
+            onClick={handleAddHighlight}
+            className="flex flex-col items-center gap-1"
           >
-            <div className="h-20 w-20 rounded-full bg-gray-200 p-[2px]">
-              <img
-                src={h.mediaUrl}
-                alt="highlight"
-                className="w-full h-full rounded-full object-cover border-2 border-white"
-              />
-            </div>
-
-            <span className="text-xs text-gray-600 max-w-[80px] text-center truncate">
-              {h.memo}
+            <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-dashed border-slate-300 transition hover:bg-slate-50">
+              <span className="text-2xl text-slate-400">+</span>
             </span>
-          </div>
-        ))}
-      </div>
+            <span className="text-xs text-slate-600">New</span>
+          </button>
+
+          {/* EXISTING HIGHLIGHTS */}
+          {highlights.map((highlight, index) => (
+            <div
+              key={`${highlight.postId}-${index}`}
+              className="flex flex-col items-center gap-1"
+            >
+              <div className="h-20 w-20 rounded-full bg-slate-200 p-[2px]">
+                <img
+                  src={highlight.mediaUrl}
+                  alt={highlight.memo || "Highlight"}
+                  className="h-full w-full rounded-full border-2 border-white object-cover"
+                />
+              </div>
+
+              <span className="max-w-[80px] truncate text-center text-xs text-slate-600">
+                {highlight.memo}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* MODAL */}
       {addHighlight.open && (

@@ -40,6 +40,22 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    emailVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    pendingEmail: {
+      type: String,
+      default: null,
+      lowercase: true,
+      trim: true,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
     phoneNumber: {
       type: Number,

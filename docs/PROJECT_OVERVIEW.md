@@ -30,8 +30,8 @@ Critical current-state facts:
 
 - The Backend JavaScript → TypeScript migration is **committed**. `Backend/npm run typecheck` passes.
 - The Frontend remains JavaScript/JSX (one `.ts` utility file).
-- Backend call unit tests exist (`Backend/npm test`). Frontend/browser/WebRTC tests are still missing.
-- CI now runs backend typecheck/build/test and frontend lint/build.
+- Backend call/message/post/settings unit tests and frontend helper tests exist. Frontend component/browser/WebRTC tests are still missing.
+- CI now runs backend typecheck/build/test and frontend lint/build/test.
 - The root `README.md` describes many features that are not implemented. Use `docs/FEATURES.md` as the source of truth, not the README.
 - User-uploaded media files are committed under `Backend/public/uploads/`. Do not add more.
 - No `docs/` directory existed before this documentation set.
@@ -44,8 +44,8 @@ Critical current-state facts:
 | Profiles | Own/other profile, bio, avatar, highlights | Basic; friend count and highlight management incomplete |
 | Posts | Create, feed, like, delete, comments | Basic; edit UI broken; privacy/hashtags/bookmarks absent |
 | Friends | Send/accept/list requests and friends | Basic; remove/decline/block absent |
-| Messaging | 1:1 text/media messages, realtime delivery | Basic; no unread/typing/read receipts |
-| Calls | 1:1 audio/video calls between friends, mute/camera controls, timeouts, persistence | Core works; TURN and automated/real-device tests pending |
+| Messaging | 1:1 text/media messages, inline call history, soft deletion, realtime delivery | Basic; no unread/typing/read receipts |
+| Calls | 1:1 audio/video calls between friends, mute/camera controls, timeouts, persistence, inline history | Core works; TURN and automated/real-device tests pending |
 | Notifications | Like/comment persistence + shared popup/page provider | Basic; mark-read/delete/clear-all wired; pagination and extra event types pending |
 | Search | User search | Basic; regex unsafe; post search API has no UI |
 | Settings | Account, privacy, security, and notification pages with persisted preferences | Functional; session revocation and account deletion pending |
@@ -56,7 +56,7 @@ Critical current-state facts:
 
 Factory-wired feature modules under `src/modules/`:
 
-- `auth` — registration, login, logout, session, password reset, mailer.
+- `auth` - registration, login, logout, session, email verification, password reset, verified email change, SMTP mailer, hashed auth tokens.
 - `users` — user model, profile routes/service, highlights, user mapper.
 - `posts` — posts, comments, likes, feed, search, deletion.
 - `friends` — relationship state, requests, accept/list.
@@ -155,7 +155,7 @@ Backend (`Backend/.env`, example in `.env.example`):
 - `JWT_SECRET`
 - `API_KEY`, `API_SECRET_KEY`, `CLOUD_NAME` — Cloudinary credentials.
 
-There is no SMTP configuration; password-reset mail uses Ethereal test accounts created at request time.
+Auth mail uses configurable SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). In development without `SMTP_HOST`, the mailer uses a JSON transport and logs the link; production throws if `SMTP_HOST` is missing.
 
 Frontend:
 

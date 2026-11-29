@@ -9,6 +9,7 @@ export const mapAuthUser = (user) => ({
   address: user?.address,
   preferences: normalizePreferences(user?.preferences),
   bio: user?.bio,
+  emailVerifiedAt: user?.emailVerifiedAt ?? null,
 });
 
 export const mapProfileUser = (user, totalFriends = 0) => ({

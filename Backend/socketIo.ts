@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import { allowedOrigins } from "./constant.js";
 import { getJwtSecret } from "./src/config/env.js";
+import User from "./src/modules/users/user.model.js";
 
 dotenv.config();
 
@@ -36,7 +37,7 @@ const io = new Server(server, {
   },
 });
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token = readCookie(socket.handshake.headers.cookie, "accessToken");
 
   if (!token) {
@@ -47,9 +48,21 @@ io.use((socket, next) => {
     const decoded = jwt.verify(token, getJwtSecret()) as {
       userId?: string;
       purpose?: string;
+      tokenVersion?: number;
     };
 
     if (!decoded.userId || (decoded.purpose && decoded.purpose !== "access")) {
+      return next(new Error("Unauthorized"));
+    }
+
+    const user = await User.findById(decoded.userId)
+      .select("_id tokenVersion")
+      .lean();
+
+    if (
+      !user ||
+      Number(decoded.tokenVersion ?? 0) !== Number(user.tokenVersion ?? 0)
+    ) {
       return next(new Error("Unauthorized"));
     }
 

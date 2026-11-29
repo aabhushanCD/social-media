@@ -7,7 +7,7 @@ import { ConnectDB } from "./src/db/ConnectDb.js";
 import { server, app, io } from "./socketIo.js";
 import { allowedOrigins } from "./constant.js";
 import User from "./src/modules/users/user.model.js";
-import { verifyToken } from "./src/shared/auth/verify-token.js";
+import { createVerifyToken } from "./src/shared/auth/verify-token.js";
 import { createUserRepository } from "./src/modules/users/user.repository.js";
 import { createUserService } from "./src/modules/users/user.service.js";
 import { createAuthModule } from "./src/modules/auth/auth.module.js";
@@ -50,6 +50,7 @@ const PORT = Number(process.env.PORT ?? 8000);
 
 const userRepository = createUserRepository({ UserModel: User });
 const userService = createUserService({ userRepository });
+const verifyToken = createVerifyToken({ userRepository });
 const eventBus = createEventBus();
 const mediaService = createMediaService();
 const realtime = createRealtimeService({ io });

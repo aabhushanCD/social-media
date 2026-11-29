@@ -44,7 +44,9 @@ const SignupForm = () => {
 
     const success = await register(form);
     if (success) {
-      return navigate("/login");
+      return navigate("/check-email", {
+        state: { email: form.email.trim().toLowerCase() },
+      });
     }
   };
   return (
@@ -90,7 +92,7 @@ const SignupForm = () => {
           <Input
             id="password"
             placeholder="**************"
-            type="text"
+            type="password"
             name="password"
             value={form.password}
             onChange={handleChange}

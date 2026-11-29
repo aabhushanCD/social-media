@@ -21,4 +21,16 @@ export const createCallRepository = ({ CallModel }) => ({
       .populate("receiverId", "name imageUrl")
       .lean();
   },
+
+  async findBetweenUsers(userId, peerId) {
+    return CallModel.find({
+      $or: [
+        { callerId: userId, receiverId: peerId },
+        { callerId: peerId, receiverId: userId },
+      ],
+      status: { $in: ["ended", "rejected", "missed", "failed"] },
+    })
+      .sort({ startedAt: 1 })
+      .lean();
+  },
 });

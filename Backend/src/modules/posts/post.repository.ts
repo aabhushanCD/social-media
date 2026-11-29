@@ -83,6 +83,29 @@ export const createPostRepository = ({ PostModel }) => {
       );
     },
 
+    async findLikes(postId, { limit = 50 } = {}) {
+      const post = await PostModel.findById(postId).select("likes").lean();
+
+      if (!post) {
+        return null;
+      }
+
+      const total = post.likes?.length ?? 0;
+
+      if (total === 0) {
+        return { total, users: [] };
+      }
+
+      const slicedPost = await PostModel.findById(postId)
+        .select({ likes: { $slice: -limit } })
+        .populate("likes", "name imageUrl")
+        .lean();
+
+      const users = (slicedPost?.likes ?? []).filter(Boolean).reverse();
+
+      return { total, users };
+    },
+
     async search(text) {
       return PostModel.find(
         { $text: { $search: text } },

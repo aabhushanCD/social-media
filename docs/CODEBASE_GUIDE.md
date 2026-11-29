@@ -75,7 +75,7 @@ social-media/
 
 | Module | Key files | Public surface |
 |---|---|---|
-| `auth` | `auth.controller.ts`, `auth.service.ts`, `auth.repository.ts`, `auth.mailer.ts`, `auth.routes.ts`, `auth.types.ts`, `auth.module.ts` | `router`, `service`, `repository` |
+| `auth` | `auth.controller.ts`, `auth.service.ts`, `auth.repository.ts`, `auth.mailer.ts`, `auth.routes.ts`, `auth.types.ts`, `auth.module.ts`, `auth.token.model.ts`, `auth.token.repository.ts`, `auth.tokens.ts`, `auth.email-templates.ts` | `router`, `service`, `repository`, `authTokenRepository` |
 | `users` | `user.model.ts`, `user.repository.ts`, `user.service.ts`, `user.mapper.ts`, `profile.*`, `highlight.*`, `profile.module.ts` | `profileRouter`, `highlightRouter`, `profileService`, `highlightService` |
 | `posts` | `post.model.ts`, `comment.model.ts`, `post.repository.ts`, `comment.repository.ts`, `post.service.ts`, `comment.service.ts`, `post.controller.ts`, `post.routes.ts`, `post.types.ts`, `post.module.ts` | `router`, `postService`, `commentService`, repositories |
 | `friends` | `friend.model.ts`, `friend.repository.ts`, `friend.service.ts`, `friend.policy.ts`, `friend.controller.ts`, `friend.routes.ts`, `friend.mapper.ts`, `friend.validation.ts`, `friend.types.ts`, `friend.module.ts` | `router`, `service`, `repository` |

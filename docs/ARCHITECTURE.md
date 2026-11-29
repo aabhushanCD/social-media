@@ -12,7 +12,7 @@ flowchart LR
     BE --> M[(MongoDB Atlas)]
     IO --> M
     BE -->|upload / destroy| CL[Cloudinary]
-    BE -->|SMTP| MAIL[Ethereal test SMTP<br/>not production-ready]
+    BE -->|SMTP| MAIL[Configurable SMTP<br/>JSON preview when unset in dev]
 ```
 
 - One Node.js process hosts both Express and Socket.IO (`Backend/socketIo.ts` creates the HTTP server and `Server`, `Backend/index.ts` mounts the app and starts listening).
@@ -74,7 +74,9 @@ flowchart TD
 | `/notification` | `features/notification/NotificationPage.jsx` | Protected + Layout | Notification page |
 | `/messanger` | `features/message/Messanger.jsx` | Protected, no Layout | Full-screen chat; calls are handled by the global provider |
 | `/setting/*` | `features/settings/**` | Protected, separate layout | Account/privacy/security/notification |
-| `/login`, `/signup`, `/forget-password`, `/reset/:id/:token` | Auth pages | PublicRoutes | Redirect to `/home` if authenticated |
+| `/login`, `/signup`, `/forget-password` | Auth pages | PublicRoutes | Redirect to `/home` if authenticated |
+| `/reset-password/:token`, `/check-email`, `/verify-email/:token`, `/confirm-email-change/:token` | Token/verification pages | Public | Reachable while logged in; the confirm page clears the session |
+| `/reset/:id/:token` | Legacy reset notice | Public | Explains the link expired and points to `/forget-password` |
 | `*` | Redirect | ProtectedRoute | Redirects to `/home` |
 
 Dead/incorrect links exist: `/timeline` and `/account` (Navbar), `/search` (MenuBar), and an index route with `path="/home"`. Post share links now resolve to `/post/:postId`.
@@ -166,7 +168,7 @@ flowchart TD
 
 | Module | Repository | Service(s) | Controller | Router | Models |
 |---|---|---|---|---|---|
-| `auth` | `auth.repository.ts` | `auth.service.ts`, `auth.mailer.ts` | `auth.controller.ts` | `auth.routes.ts` | User (via user model) |
+| `auth` | `auth.repository.ts`, `auth.token.repository.ts` | `auth.service.ts`, `auth.mailer.ts`, `auth.tokens.ts`, `auth.email-templates.ts` | `auth.controller.ts` | `auth.routes.ts` | User, AuthToken |
 | `users` | `user.repository.ts` | `profile.service.ts`, `highlight.service.ts` | `profile.controller.ts`, `highlight.controller.ts` | `profile.routes.ts`, `highlight.routes.ts` | User |
 | `posts` | `post.repository.ts`, `comment.repository.ts` | `post.service.ts`, `comment.service.ts` | `post.controller.ts` | `post.routes.ts` | Post, Comment |
 | `friends` | `friend.repository.ts` | `friend.service.ts`, `friend.policy.ts` | `friend.controller.ts` | `friend.routes.ts` | Friend |
@@ -209,11 +211,13 @@ No helmet, rate limiter, request logger, request ID, compression, or CSRF middle
 
 ### 4.5 Authentication
 
-- Login signs `{ userId, purpose: "access" }` with `JWT_SECRET`, expiry `1d`, and sets an httpOnly cookie `accessToken`.
+- Login signs `{ userId, purpose: "access", tokenVersion }` with `JWT_SECRET`, expiry `1d`, and sets an httpOnly cookie `accessToken`.
 - Cookie flags: `secure` and `sameSite: "none"` when `NODE_ENV === "production"`, otherwise `sameSite: "lax"`.
-- `verifyToken` reads only the cookie, verifies the JWT, rejects non-`access` purposes, and sets `req.userId` / `req.user`.
-- Socket.IO performs its own handshake authentication: it parses the `accessToken` cookie, verifies the JWT, derives `socket.data.userId`, and joins the verified user room. Client-supplied socket user IDs are ignored.
-- Logout only clears the cookie; there is no server-side token revocation.
+- `createVerifyToken` reads only the cookie, verifies the JWT, rejects non-`access` purposes, loads the user's current `tokenVersion`, and rejects stale tokens. It sets `req.userId` / `req.user`.
+- Socket.IO performs its own handshake authentication: it parses the `accessToken` cookie, verifies the JWT, checks `tokenVersion`, derives `socket.data.userId`, and joins the verified user room. Client-supplied socket user IDs are ignored.
+- Password reset/change and email change increment `tokenVersion`, which revokes older HTTP and Socket.IO sessions. Logout still only clears the cookie.
+- Auth emails use `email_verification`, `password_reset`, and `email_change` tokens: a random 32-byte raw token is emailed, only its SHA-256 hash is stored in `AuthToken`, and tokens are single-use with a TTL index. Verification lasts 24h, reset 30m, email change 1h.
+- Auth routes use an in-memory fixed-window rate limiter; it is not shared across instances.
 
 ### 4.6 Error Handling
 
@@ -263,7 +267,7 @@ Room membership is set at connection time using the JWT-derived `socket.data.use
 ### 5.1 Login
 
 1. `LoginForm` → `authContext.login` → `POST /api/auth/login`.
-2. Controller calls `authService.login`, bcrypt-compares, signs JWT, sets cookie.
+2. Controller calls `authService.login`, bcrypt-compares, signs a JWT containing `tokenVersion`, sets cookie.
 3. Frontend stores `res.data.user` in context; `ProtectedRoute` renders.
 4. `NotificationProvider` opens the socket with the httpOnly auth cookie (`withCredentials`).
 
@@ -345,7 +349,7 @@ See `docs/DATABASE.md` for full detail. Summary:
 |---|---|---|
 | MongoDB Atlas | Persistence | Server exits if initial connection fails |
 | Cloudinary | Media upload/delete | Upload throws to caller; delete errors are logged and swallowed |
-| Ethereal (nodemailer test SMTP) | Password reset email | Creates a test account per request; no real delivery |
+| SMTP (nodemailer) | Verification, reset, email-change mail | Uses `SMTP_*`/`MAIL_FROM`; in non-production with no `SMTP_HOST` it logs the link instead of sending |
 | Socket.IO | Messages, notifications, call signaling | Authenticated; call history persists, but the active registry is single-process |
 | Vercel Speed Insights | Frontend performance | Optional client script |
 

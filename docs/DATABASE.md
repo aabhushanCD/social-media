@@ -8,7 +8,7 @@
 - Database: MongoDB (Atlas in the documented deployment).
 - ODM: Mongoose.
 - Connection: `Backend/src/db/ConnectDb.ts` using `MONGO_URI`; the process exits if the initial connection fails.
-- Collections: `users`, `posts`, `comments`, `friends`, `messengers`, `notifications`.
+- Collections: `users`, `authtokens`, `posts`, `comments`, `friends`, `messengers`, `notifications`, `calls`.
 - Naming: model names are PascalCase; Mongoose pluralizes collection names (`Messenger` → `messengers`).
 - Timestamps: all schemas except `Friend` use `{ timestamps: true }`.
 - No schema versioning, soft-delete flags, or audit fields.
@@ -17,6 +17,7 @@
 
 ```mermaid
 erDiagram
+    USER ||--o{ AUTHTOKEN : owns
     USER ||--o{ POST : creates
     USER ||--o{ COMMENT : writes
     USER ||--o| FRIEND : "has graph document"
@@ -50,7 +51,7 @@ File: `Backend/src/modules/users/user.model.ts`
 | `_id` | ObjectId | auto | |
 | `name` | String | required | No length/trim constraint |
 | `password` | String | required | bcrypt hash, cost 10 |
-| `email` | String | required, unique | Case-sensitive; not normalized |
+| `email` | String | required, unique, lowercase, trim | Normalized on write; unique index remains case-sensitive at the index level |
 | `phoneNumber` | Number | optional | Editable via `PUT /api/profile/updateProfile` (7–15 digits) |
 | `imageUrl` | String | optional | Cloudinary secure URL |
 | `address` | String | optional | Editable via `PUT /api/profile/updateProfile`, max 200 |
@@ -61,11 +62,30 @@ File: `Backend/src/modules/users/user.model.ts`
 | `highlight[].type` | String | enum `image`, `video`, default `image` | Frontend always sends `image` |
 | `highlight[].memo` | String | max 24, trim | No required flag at schema level (service enforces) |
 | `preferences` | Subdocument | optional; normalized defaults when absent | `privacy.{profileVisibility,allowFriendRequests,messagePrivacy}`, `notifications.{likes,comments}`; written via `/api/settings/*` |
+| `emailVerifiedAt` | Date | default `null` | Set by email verification; existing users are backfilled |
+| `pendingEmail` | String | default `null` | Requested replacement email awaiting confirmation |
+| `tokenVersion` | Number | default `0` | Included in access JWTs; incremented on password reset/change and email change to revoke older tokens |
 | `createdAt`, `updatedAt` | Date | timestamps | |
 
 Indexes: unique index on `email` (from `unique: true`).
 
-### 3.2 Post (`posts`)
+### 3.2 AuthToken (`authtokens`)
+
+File: `Backend/src/modules/auth/auth.token.model.ts`
+
+| Field | Type | Constraints / defaults | Notes |
+|---|---|---|---|
+| `_id` | ObjectId | auto | |
+| `userId` | ObjectId ref `User` | required, indexed | Token owner |
+| `type` | String | enum `email_verification`, `password_reset`, `email_change`, required | Purpose-bound |
+| `tokenHash` | String | required, unique, indexed | SHA-256 of the raw token; the raw value is only emailed |
+| `expiresAt` | Date | required | TTL index removes expired documents |
+| `usedAt` | Date | default `null` | Set when consumed; single-use |
+| `createdAt`, `updatedAt` | Date | timestamps | |
+
+Indexes: unique `tokenHash`, `{ userId: 1, type: 1, usedAt: 1 }`, and TTL `{ expiresAt: 1 }` with `expireAfterSeconds: 0`.
+
+### 3.3 Post (`posts`)
 
 File: `Backend/src/modules/posts/post.model.ts`
 
@@ -79,13 +99,13 @@ File: `Backend/src/modules/posts/post.model.ts`
 | `media[].url` | String | required | Cloudinary secure URL |
 | `media[].publicId` | String | required | Used for deletion |
 | `media[].thumbnail` | String | optional | Derived as `secure_url + ".jpg"` for videos |
-| `likes` | Array of ObjectId ref `User` | | Unbounded |
+| `likes` | Array of ObjectId ref `User` | | Unbounded; no like timestamps, so liker ordering follows array order |
 | `comments` | Array of ObjectId ref `Comment` | | Duplicated with `Comment.postId`; unbounded |
 | `createdAt`, `updatedAt` | Date | timestamps | Feed sorts by `createdAt` |
 
 Indexes: text index on `content` (`postSchema.index({ content: "text" })`).
 
-### 3.3 Comment (`comments`)
+### 3.4 Comment (`comments`)
 
 File: `Backend/src/modules/posts/comment.model.ts`
 
@@ -102,7 +122,7 @@ File: `Backend/src/modules/posts/comment.model.ts`
 
 Indexes: none beyond `_id`.
 
-### 3.4 Friend (`friends`)
+### 3.5 Friend (`friends`)
 
 File: `Backend/src/modules/friends/friend.model.ts`
 
@@ -118,7 +138,7 @@ File: `Backend/src/modules/friends/friend.model.ts`
 
 Indexes: unique index on `userId`.
 
-### 3.5 Messenger (`messengers`)
+### 3.6 Messenger (`messengers`)
 
 File: `Backend/src/modules/messages/message.model.ts`
 
@@ -129,11 +149,17 @@ File: `Backend/src/modules/messages/message.model.ts`
 | `receiverId` | ObjectId ref `User` | required | No index |
 | `text` | String | trim | Optional |
 | `media` | String | optional | Stores only the URL (no publicId/type) → orphan cleanup impossible |
+| `deletedFor` | Array of ObjectId ref `User` | default `[]` | Per-user hidden list; filtered out of that user's conversation reads |
+| `deletedForEveryone` | Boolean | default `false` | Excludes the message from all conversation reads |
+| `deletedAt` | Date | default `null` | Set on delete-for-everyone |
+| `deletedBy` | ObjectId ref `User` | default `null` | User who deleted for everyone |
 | `createdAt`, `updatedAt` | Date | timestamps | Conversation sorted ascending |
 
-Indexes: none beyond `_id`.
+Indexes: none beyond `_id`. Deletion filters are applied in the conversation query; pagination/index work remains.
 
-### 3.6 Notification (`notifications`)
+Sidebar previews use an aggregation over the participant's visible messages: filter deleted-for-user/everyone, sort by `createdAt` descending, group by the other participant, and take the first message per peer.
+
+### 3.7 Notification (`notifications`)
 
 File: `Backend/src/modules/notifications/notification.model.ts`
 
@@ -151,7 +177,7 @@ File: `Backend/src/modules/notifications/notification.model.ts`
 
 Indexes: none beyond `_id`.
 
-### 3.7 Call (`calls`)
+### 3.8 Call (`calls`)
 
 File: `Backend/src/modules/calls/call.model.ts`
 
@@ -172,6 +198,8 @@ File: `Backend/src/modules/calls/call.model.ts`
 | `createdAt`, `updatedAt` | Date | timestamps | |
 
 Indexes: unique `{ callId: 1 }`, `{ callerId: 1, createdAt: -1 }`, `{ receiverId: 1, createdAt: -1 }`.
+
+Conversation call history queries the pair with terminal statuses, sorted by `startedAt`. The existing caller/receiver indexes help narrow the pair; a compound `{callerId, receiverId, startedAt}` index is a future optimization if call volume grows.
 
 ## 4. Relationships and Cardinality
 
@@ -201,6 +229,9 @@ Indexes: unique `{ callId: 1 }`, `{ callerId: 1, createdAt: -1 }`, `{ receiverId
 | `calls` | `{ callId: 1 }` unique | schema `unique: true` |
 | `calls` | `{ callerId: 1, createdAt: -1 }` | `callSchema.index(...)` |
 | `calls` | `{ receiverId: 1, createdAt: -1 }` | `callSchema.index(...)` |
+| `authtokens` | `{ tokenHash: 1 }` unique | schema `unique: true` |
+| `authtokens` | `{ userId: 1, type: 1, usedAt: 1 }` | `authTokenSchema.index(...)` |
+| `authtokens` | `{ expiresAt: 1 }` TTL | `authTokenSchema.index(...)` |
 
 Mongoose's `autoIndex` default is `true`, so indexes are created at startup in environments that allow it. Production index creation is otherwise unmanaged.
 
@@ -293,7 +324,7 @@ Old `imageUrl` is replaced in the document but the previous Cloudinary asset is 
 
 ### Password reset
 
-Updates `User.password` only. Does not invalidate existing JWTs (no token version).
+Consumes the `AuthToken` (`usedAt`), updates `User.password`, increments `tokenVersion` (invalidating older access JWTs), and clears the auth cookie. `AuthToken` documents expire via TTL. Email verification sets `emailVerifiedAt`; email change sets `email`, clears `pendingEmail`, and increments `tokenVersion`.
 
 ## 8. Transactions
 

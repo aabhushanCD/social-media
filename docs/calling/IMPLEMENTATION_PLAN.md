@@ -130,7 +130,7 @@
 - **Testing:** Permission and real-audio tests remain.
 - **Acceptance:** Audio-only call works without camera; mute works; remote audio plays.
 - **Priority/Cx:** High / Medium.
-- **Remaining:** Microphone/speaker device selection.
+- **Remaining:** Microphone device selection; browser-dependent earpiece routing (iOS Safari uses the system route).
 
 ---
 
@@ -199,18 +199,18 @@
 
 ### C-12 — Call history and missed-call UI
 
-- **Status:** Partial
+- **Status:** Partial — inline call history is implemented; a dedicated history page and missed-call badge remain.
 - **Existing problem:** No persistence/history; no missed-call UI.
 - **Root cause:** No call model or API.
 - **Solution:**
-  - **Backend:** `Call` model, repository, `GET /api/call/history`.
-  - **Frontend:** API helper exists; history page/list and missed-call badge are not implemented.
-- **Affected files:** `call.model.ts`, `call.repository.ts`, `call.controller.ts`, `call.routes.ts`, `call.service.js`.
+  - **Backend:** `Call` model, repository, `GET /api/call/history`, `GET /api/call/history/:peerId`, terminal `call:history` event.
+  - **Frontend:** `ChatBox` merges terminal calls into the conversation timeline; `CallHistoryItem` renders direction/status/duration. A dedicated history page/list and missed-call badge are not implemented.
+- **Affected files:** `call.model.ts`, `call.repository.ts`, `call.controller.ts`, `call.routes.ts`, `call.service.js`, `ChatBox.jsx`, `CallHistoryItem.jsx`.
 - **Dependencies:** C-02.
-- **Testing:** History endpoint test not run.
-- **Acceptance:** Users can view recent/missed calls from the UI.
+- **Testing:** Call history service test and frontend label/timeline tests pass; real-device UI matrix remains.
+- **Acceptance:** Users can view recent/missed calls from the UI. Inline history satisfies the core need.
 - **Priority/Cx:** Medium / Medium.
-- **Remaining:** History UI and missed-call notification.
+- **Remaining:** Dedicated history page and missed-call notification.
 
 ---
 
@@ -285,7 +285,7 @@
 - [x] Signaling is authenticated and participant-scoped.
 - [ ] TURN verified in production.
 - [ ] Automated tests and real-device matrix.
-- [ ] Call history UI.
+- [x] Inline call history in chat; dedicated history page optional.
 
 ## Remaining Work Order
 
@@ -293,5 +293,5 @@
 2. **C-14** — two-browser + device + TURN validation.
 3. **C-05** — deploy TURN and test relay-only.
 4. **C-15** — structured logs/metrics and multi-instance strategy.
-5. **C-12** — history/missed-call UI.
-6. **C-07** — audio device selection.
+5. **C-12** - dedicated history/missed-call page and missed-call badge.
+6. **C-07** - microphone device selection; verify output routing on real devices.

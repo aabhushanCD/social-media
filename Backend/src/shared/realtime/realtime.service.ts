@@ -20,6 +20,31 @@ export const createRealtimeService = ({ io }: { io: Server }) => ({
     io.to(String(receiverId)).emit("notification", notification);
   },
 
+  emitMessageDeleted({
+    messageId,
+    scope,
+    deletedBy,
+    senderId,
+    receiverId,
+  }: {
+    messageId: string;
+    scope: "me" | "everyone";
+    deletedBy: string;
+    senderId: string;
+    receiverId: string;
+  }) {
+    const payload = { messageId, scope, deletedBy, senderId, receiverId };
+
+    if (scope === "me") {
+      io.to(String(deletedBy)).emit("message:deleted", payload);
+      return;
+    }
+
+    for (const userId of new Set([String(senderId), String(receiverId)])) {
+      io.to(userId).emit("message:deleted", payload);
+    }
+  },
+
   emitToUser(userId: unknown, event: string, payload: unknown) {
     io.to(String(userId)).emit(event, payload);
   },

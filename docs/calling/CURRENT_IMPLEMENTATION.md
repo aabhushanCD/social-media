@@ -44,10 +44,12 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | `frontend/src/features/call/CallProvider.jsx` | Single owner of call state, socket events, media, peer connection, controls, cleanup |
-| `frontend/src/features/call/CallOverlay.jsx` | Incoming, outgoing, and active call UI |
+| `frontend/src/features/call/CallOverlay.jsx` | Incoming, outgoing, and active call UI; speaker/output controls |
+| `frontend/src/features/call/useCallAudioOutput.js` | Enumerates output devices, applies `setSinkId`, remembers the selection |
+| `frontend/src/features/call/call.audio-output.js` | Pure output classification and speaker/earpiece selection helpers |
 | `frontend/src/features/call/call.service.js` | ICE configuration and call history API |
 | `frontend/src/main.jsx` | Mounts `CallProvider` inside auth and notification providers |
-| `frontend/src/features/message/ChatBox.jsx` | Audio/video call buttons in the chat header |
+| `frontend/src/features/message/ChatBox.jsx` | Audio/video call buttons in the chat header; merges inline call history into the conversation |
 | `frontend/src/features/notification/NotificationStore.jsx` | Cookie-authenticated Socket.IO client |
 | `frontend/src/App.jsx` | Route shell only; no call state |
 | `frontend/src/routes/AppRoutes.jsx` | No `/web` call route |
@@ -133,10 +135,11 @@ Creating the peer before emitting accept prevents a race where the caller’s of
 | Mute/unmute | Toggles `MediaStreamTrack.enabled` on the local audio track |
 | Camera on/off | Toggles `MediaStreamTrack.enabled` on the local video track |
 | Switch camera | Enumerates `videoinput` devices, requests the next camera, and uses `RTCRtpSender.replaceTrack` |
-| Remote audio | Hidden `<audio>` element for audio calls |
-| Remote video | `<video>` element for video calls |
+| Remote audio | Hidden `<audio>` element for audio calls; routed through the selected `audiooutput` when supported |
+| Remote video | `<video>` element for video calls; remote audio uses the same output selection |
+| Audio output | `useCallAudioOutput` enumerates `audiooutput`, applies `HTMLMediaElement.setSinkId`, and offers a speaker/earpiece toggle plus device picker where exposed |
 | Local preview | Muted, `playsInline` `<video>` PiP |
-| Autoplay blocked | “Tap to enable sound” button retries `play()` |
+| Autoplay blocked | "Tap to enable sound" button retries `play()` |
 
 ### 5.6 End / Reject / Timeout
 
@@ -148,6 +151,8 @@ Creating the peer before emitting accept prevents a race where the caller’s of
 | Connection setup timeout | Server connect timer marks `failed`, persists, and emits `call:failed` to both |
 | Socket disconnect | Server ends the active call with reason `disconnected` and notifies the other participant |
 | Page unload | Client best-effort emits `call:end` with reason `page-unload` and stops local media |
+
+All terminal paths persist the final call and emit `call:history` to both participants so an open chat can append or refresh the inline call row.
 | Local cleanup | Closes peer, stops all local tracks, clears queues/timers/ringtone, resets state |
 
 ### 5.7 Reconnection
@@ -184,6 +189,7 @@ call:rejected    { callId }
 call:ended       { callId, reason, endedBy }
 call:missed      { callId, reason }
 call:failed      { callId, reason }
+call:history     { callId, callerId, receiverId, type, status, startedAt, endedAt, durationSeconds }
 call:error       { callId?, code, message }
 webrtc:offer     { callId, from, sdp }
 webrtc:answer    { callId, from, sdp }
@@ -235,14 +241,15 @@ The client caches the response for the session and falls back to Google STUN if 
 | Limitation | Impact |
 |---|---|
 | TURN is not configured by default | Calls can fail behind symmetric NAT/corporate firewalls |
-| No call-history UI | Data exists via API but is not shown in the app |
-| No audio input/output device selector | Users cannot choose microphone/speaker in-app |
+| Inline call history only | `ChatBox` shows terminal call rows from `GET /api/call/history/:peerId`; no dedicated call-history page |
+| Audio output selection is browser-dependent | Speaker/earpiece routing uses `setSinkId`; iOS Safari and some Android browsers only expose the system route |
+| No microphone device selector | Users cannot choose the input microphone in-app |
 | No screen sharing or group calls | Out of scope |
 | No multi-instance registry | Multiple backend instances would split active calls |
 | Socket disconnect ends the call | No full reconnection/resync |
 | Ringtone may be blocked until a gesture | Browser autoplay policy |
 | No online/presence check | Calling an offline user rings until timeout |
-| Automated tests are partial | 11 backend call unit tests exist; no frontend/socket-integration/browser-WebRTC tests |
+| Automated tests are partial | 38 backend call/message/post/settings unit tests and 19 frontend helper tests exist; no socket-integration or browser-WebRTC tests |
 | No call metrics/log correlation | Diagnostics rely on server logs |
 | Call history retention is unbounded | No TTL/archival policy |
 
@@ -252,7 +259,8 @@ The client caches the response for the session and falls back to Google STUN if 
 
 - Backend `npm run typecheck` and `npm run build`.
 - Frontend `npm run lint` (0 errors) and `npm run build`.
-- `Backend npm test`: 11 passing tests for registry, validation, lifecycle, busy, and signal direction.
+- `Backend npm test`: 38 passing tests for registry, validation, lifecycle, busy, signal direction, call history, message deletion, post likes, settings, and preference enforcement.
+- `frontend npm test`: 19 passing tests for audio-output classification, speaker/earpiece selection, message timeline/call-label helpers, and latest-message previews.
 - Mocked call-service lifecycle check: ringing → incoming → accepted → connected → ended; busy rejection.
 
 **Not yet verified:**

@@ -20,6 +20,24 @@ export const sendPassResetMail = (data) => {
   return api.post("/auth/sendPassResetMail", data);
 };
 
-export const reset = ({ id, token, form }) => {
-  return api.post(`/auth/reset/${id}/${token}`, form.password);
+export const resetPassword = ({ token, password }) => {
+  return api.post(`/auth/reset-password/${token}`, {
+    newPassword: password,
+  });
+};
+
+export const verifyEmail = (token) => {
+  return api.post("/auth/verify-email", { token });
+};
+
+export const resendVerification = (email) => {
+  return api.post("/auth/resend-verification", { email });
+};
+
+export const requestEmailChange = (newEmail) => {
+  return api.post("/auth/request-email-change", { newEmail });
+};
+
+export const confirmEmailChange = (token) => {
+  return api.post("/auth/confirm-email-change", { token });
 };

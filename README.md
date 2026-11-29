@@ -63,7 +63,7 @@ For a deeper explanation, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [
 | Realtime server | Socket.IO 4 |
 | Authentication | JWT in an httpOnly cookie, bcrypt |
 | Media | multer + Cloudinary |
-| Email | nodemailer (password-reset flow; currently uses an Ethereal test account) |
+| Email | nodemailer with configurable SMTP (`SMTP_*`, `MAIL_FROM`); JSON preview in dev when unset |
 | Deployment | Vercel (frontend), Render (backend), MongoDB Atlas |
 
 ---
@@ -75,8 +75,10 @@ The following work end-to-end on the happy path:
 ### Authentication
 
 - Register, login, logout, and session check (`/api/auth/me`).
-- Cookie-based JWT authentication with protected frontend routes.
-- Password-reset request and reset flow. **The current implementation only uses an Ethereal test account, so real users will not receive email until a production SMTP configuration is added.**
+- Cookie-based JWT authentication with protected frontend routes; `tokenVersion` revocation after password/email changes.
+- Email verification on signup, resend, and a post-login banner for unverified accounts.
+- Single-use, expiring password-reset links and a verified email-change flow.
+- **Production delivery requires `SMTP_*`/`MAIL_FROM` credentials.** Without `SMTP_HOST`, non-production logs the email link instead of sending it.
 
 ### Profiles
 
@@ -107,7 +109,9 @@ The following work end-to-end on the happy path:
 ### Messaging and Calls
 
 - One-to-one text/media messaging.
-- Realtime message delivery via Socket.IO.
+- Messenger-style message deletion for one user or everyone.
+- Inline call history in the chat thread.
+- Realtime message delivery and deletion via Socket.IO.
 - One-to-one audio and video calls between friends.
 - Incoming/outgoing/active call UI, mute, camera toggle, camera switching, call timers, and call cleanup.
 - Call signaling is authenticated and restricted to the call participants.
@@ -138,18 +142,18 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 | Area | Status |
 |---|---|
 | Post editing | Backend exists, but the post menu hides Edit because no edit UI is implemented |
-| Audio/video calls | Core flow implemented; TURN is required for restrictive networks, call history UI is missing, and real-device/automated testing is pending |
+| Audio/video calls | Core flow implemented; inline call history appears in chat, TURN is required for restrictive networks, output routing is browser-dependent, and real-device/automated testing is pending |
 | Remove/decline/block friends | Not implemented (block is schema-only) |
 | Post privacy (Public/Friends/Only Me) | Not implemented |
 | Hashtags, mentions, trending posts | Not implemented (the former hard-coded trend panel was removed) |
 | Saved/bookmarked posts | Not implemented (icon only) |
 | Typing indicators, read receipts, online status | Not implemented |
-| Settings | Account, privacy, security, and notification pages are functional; password change does not revoke other sessions; email change, 2FA, and account deletion are not implemented |
+| Settings | Account, privacy, security, and notification pages are functional; password reset/change and email change revoke older sessions; 2FA and account deletion are not implemented |
 | Dark mode | CSS tokens exist, but there is no theme toggle |
-| Refresh tokens, email verification, roles/admin | Not implemented |
-| Rate limiting, input sanitization, CSRF protection | Not implemented |
-| Automated tests | Backend tests exist for calls, settings, and preference enforcement (24 passing); no frontend/browser/WebRTC tests yet |
-| CI | Configured for backend typecheck/build/test and frontend lint/build |
+| Refresh tokens, roles/admin | Not implemented (email verification is implemented) |
+| Rate limiting, input sanitization, CSRF protection | Auth routes have in-memory throttling; no global limiter, sanitization, or CSRF protection |
+| Automated tests | Backend unit tests (43) and frontend helper tests (19) exist; no component/browser/WebRTC tests yet |
+| CI | Configured for backend typecheck/build/test and frontend lint/build/test |
 
 The full list, including per-feature implementation details and improvement notes, is in [docs/FEATURES.md](docs/FEATURES.md). Known technical debt is tracked in [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md).
 
@@ -193,7 +197,7 @@ social-media/
 - Node.js 22+
 - MongoDB (Atlas or a local deployment)
 - A Cloudinary account for media uploads
-- SMTP credentials if you want password-reset emails to be delivered
+- SMTP credentials for verification, reset, and email-change delivery (without them, non-production logs the links)
 
 ### 1. Clone the repository
 
@@ -247,10 +251,17 @@ Never commit real values. Use `Backend/.env.example` as the template.
 | Variable | Required | Purpose |
 |---|---|---|
 | `MONGO_URI` | Yes | MongoDB connection string |
-| `JWT_SECRET` | Yes | Signs access and password-reset tokens |
+| `JWT_SECRET` | Yes | Signs access tokens |
 | `PORT` | No | API port (defaults to `8000`) |
-| `NODE_ENV` | Recommended | Controls cookie `secure`/`sameSite` behavior |
+| `NODE_ENV` | Recommended | Controls cookie `secure`/`sameSite` behavior and SMTP preview fallback |
+| `CLIENT_URL` | Yes (app URLs) | Base URL used to build verification/reset/email-change links; falls back to `CLIENT_URL_1` |
+| `APP_NAME` | No | Product name in auth emails (defaults to `Hello's`) |
 | `CLIENT_URL_1` … `CLIENT_URL_9` | Yes | Allowed CORS/socket origins |
+| `SMTP_HOST` | Yes for real email | SMTP server host; if missing in production the mailer throws |
+| `SMTP_PORT` | No | SMTP port (defaults to `587`; `465` forces TLS) |
+| `SMTP_SECURE` | No | `true` for implicit TLS; also inferred from port `465` |
+| `SMTP_USER` / `SMTP_PASS` | If required by host | SMTP credentials |
+| `MAIL_FROM` | No | From header (defaults to a local no-reply identity) |
 | `API_KEY` | Yes for uploads | Cloudinary API key |
 | `API_SECRET_KEY` | Yes for uploads | Cloudinary API secret |
 | `CLOUD_NAME` | Yes for uploads | Cloudinary cloud name |
@@ -271,7 +282,8 @@ The frontend does not currently read environment variables. API/socket URLs are 
 | `npm run typecheck` | Type-check without emitting |
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm start` | Run the compiled server |
-| `npm test` | Not configured (exits with an error) |
+| `npm test` | Run backend unit tests with the Node test runner |
+| `npm run backfill:auth-email` | Mark existing users verified and normalize emails |
 
 ### Frontend (`frontend/`)
 
@@ -296,11 +308,13 @@ The repository is configured for:
 Deployment checklist:
 
 1. Set all backend environment variables in the hosting provider.
-2. Add the deployed frontend origin to `CLIENT_URL_*`.
-3. Set `NODE_ENV=production` so cookies use `secure`/`SameSite=None`.
-4. Update `frontend/src/utils/constants.js` if the backend URL changes.
-5. Verify CORS and the auth cookie across domains.
-6. Do not deploy uploaded files from `Backend/public/uploads/`; production media lives in Cloudinary.
+2. Add the deployed frontend origin to `CLIENT_URL_*` and set `CLIENT_URL` to the public app URL (used in email links).
+3. Configure `SMTP_*`/`MAIL_FROM` and verify a test verification/reset email; without `SMTP_HOST`, production mail throws.
+4. Run `npm run backfill:auth-email` once against the production database to mark existing users verified and normalize emails.
+5. Set `NODE_ENV=production` so cookies use `secure`/`SameSite=None`.
+6. Update `frontend/src/utils/constants.js` if the backend URL changes.
+7. Verify CORS and the auth cookie across domains.
+8. Do not deploy uploaded files from `Backend/public/uploads/`; production media lives in Cloudinary.
 
 ---
 
@@ -327,12 +341,12 @@ If this README and the docs disagree, the docs are the verified source of truth.
 
 ## Testing and CI
 
-- Backend call tests: `cd Backend && npm test` (11 unit tests for the call registry, validation, lifecycle, busies, cancellation, and authorization).
+- Backend tests: `cd Backend && npm test` (43 unit tests covering auth email, calls, messaging, post likes, settings, and preference enforcement).
 - Backend checks: `cd Backend && npm run format:check && npm run lint && npm run typecheck && npm run build`.
 - Frontend checks: `cd frontend && npm run format:check && npm run lint && npm run build`.
 - CI (`.github/workflows/cicd.yml`) is configured to run the same checks for both apps.
 
-There are still no frontend component tests or browser/WebRTC end-to-end tests. See `docs/calling/TESTING_STRATEGY.md` for the required manual/device matrix.
+There are still no frontend component tests or browser/WebRTC end-to-end tests. The frontend does have unit tests for call audio-output and message timeline helpers. See `docs/calling/TESTING_STRATEGY.md` for the required manual/device matrix.
 
 ---
 
@@ -343,9 +357,9 @@ This project is a prototype and **should not be exposed publicly without the P0 
 - Socket.IO now authenticates the cookie JWT; call signaling is participant-scoped.
 - Calling requires a configured TURN server for reliable connectivity across restrictive networks.
 - Uploads lack MIME/size validation.
-- Password-reset email uses an Ethereal test account and reveals whether an email exists.
-- There is no rate limiting, CSRF protection, or security-header configuration.
-- JWTs cannot be revoked before expiry.
+- Auth emails need real SMTP credentials before users can receive them; reset/verification/email-change responses are generic.
+- Auth routes have in-memory rate limiting; there is no global limiter, CSRF protection, or security-header configuration.
+- JWTs are revoked on password reset/change and email change via `tokenVersion`, but logout does not revoke them and there is no refresh flow.
 - Some user-list endpoints expose email addresses.
 
 See [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md) and the P0 section of [docs/ROADMAP.md](docs/ROADMAP.md) for details and fixes.

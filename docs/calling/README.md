@@ -11,7 +11,7 @@ This directory documents the calling subsystem: signaling, WebRTC, media handlin
 - Calls are restricted to accepted friends.
 - Calls are initiated from the chat screen.
 - Incoming calls appear globally, regardless of the current page.
-- Call history is persisted and exposed through an API.
+- Call history is persisted and shown inline in the chat thread.
 - Out of scope: group calls, screen sharing, recording, E2EE, PSTN.
 
 ## Stack
@@ -37,6 +37,7 @@ The current implementation fixes those root causes with:
 - A single frontend `CallProvider` and state machine.
 - One peer connection per call, with ICE candidate queuing and restart.
 - Audio/video constraints, mute, camera toggle, camera switching, and cleanup.
+- Best-effort speaker/earpiece and output-device selection via `setSinkId`, with a system-routing fallback.
 - Persisted call records and an ICE-configuration endpoint.
 - Removal of the broken `/web`, `Audio_Video`, `CallPopup`, and `useWebRtc` implementations.
 
@@ -65,8 +66,11 @@ Backend/src/modules/calls/
 ```txt
 frontend/src/features/call/
   CallProvider.jsx                          single call state/media/peer/socket owner
-  CallOverlay.jsx                           incoming/outgoing/active call UI
+  CallOverlay.jsx                           incoming/outgoing/active call UI + output controls
+  useCallAudioOutput.js                     output enumeration, sink application, speaker toggle
+  call.audio-output.js                      pure output classification/selection helpers
   call.service.js                           ICE config + history API
+frontend/tests/call.audio-output.test.js    output helper unit tests
 frontend/src/main.jsx                       mounts CallProvider
 frontend/src/features/message/ChatBox.jsx   audio/video call buttons
 frontend/src/features/notification/NotificationStore.jsx
@@ -140,6 +144,7 @@ TURN is **required for reliable calls** across restrictive NAT/firewalls. Withou
 |---|---|---|
 | GET | `/api/call/ice` | Authenticated ICE server configuration |
 | GET | `/api/call/history` | Recent calls for the current user |
+| GET | `/api/call/history/:peerId` | Terminal calls between the current user and a peer |
 
 ## Documentation Index
 
@@ -158,4 +163,4 @@ TURN is **required for reliable calls** across restrictive NAT/firewalls. Withou
 3. The active-call registry is **in-memory**. A multi-instance backend requires a shared registry and Socket.IO Redis adapter.
 4. Users must be friends before calling.
 5. If TURN is not configured, expect failures on some mobile/corporate networks.
-6. Call history is persisted, but there is no history UI yet.
+6. Call history is persisted and shown inline in chat; a dedicated history page is not implemented yet.
