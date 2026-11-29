@@ -253,13 +253,14 @@ flowchart TD
 
 - **Priority:** P1
 - **Complexity:** L
-- **Description:** Add `visibility` (`public`/`friends`/`onlyMe`), a create/edit selector, and enforce it in feed, profile, single-post, comments, search, and notifications.
-- **Reason:** README claims privacy; all posts are currently global.
+- **Status:** Done (basic). `Post.visibility`, create/edit selectors, badge, feed/profile/search/single-post filtering, comment/like guards, highlights filtering, backfill, and unit tests are implemented.
+- **Description:** Add `visibility` (`public`/`friends`/`onlyMe`), a create/edit selector, and enforce it in feed, profile, single-post, comments, search, and highlights.
+- **Reason:** README claims privacy; all posts were previously global.
 - **Expected outcome:** Users choose visibility; unauthorized users cannot see or interact with restricted posts anywhere.
-- **Affected files:** `post.model.ts`, post/comment/search services and repositories, feed/profile frontend, `docs/DATABASE.md`, `docs/API.md`.
+- **Affected files:** `post.model.ts`, `post.policy.ts`, post/comment/search/profiles services and repositories, feed/profile frontend, `docs/DATABASE.md`, `docs/API.md`.
 - **Dependencies:** P1-01, P1-04 (friendship lookup).
-- **Acceptance criteria:** Visibility persisted; feed filtered; single-post/comments/search enforce it; friends-only uses accepted friendship; only-me visible only to owner; tests for each.
-- **Testing:** Multi-user integration tests; manual UI check; performance check on feed filtering.
+- **Acceptance criteria:** Visibility persisted; feed filtered; single-post/comments/search enforce it; friends-only uses accepted friendship; only-me visible only to owner; tests for each. Complete for the API and core UI.
+- **Testing:** Unit tests cover the policy matrix, feed filter, single-post visibility, edits, likes, and legacy backfill behavior. Remaining: HTTP multi-user integration and browser E2E.
 
 ## P1-06 — Add post detail page and fix sharing
 

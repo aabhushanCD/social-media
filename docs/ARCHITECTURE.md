@@ -170,7 +170,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | `auth` | `auth.repository.ts`, `auth.token.repository.ts` | `auth.service.ts`, `auth.mailer.ts`, `auth.tokens.ts`, `auth.email-templates.ts` | `auth.controller.ts` | `auth.routes.ts` | User, AuthToken |
 | `users` | `user.repository.ts` | `profile.service.ts`, `highlight.service.ts` | `profile.controller.ts`, `highlight.controller.ts` | `profile.routes.ts`, `highlight.routes.ts` | User |
-| `posts` | `post.repository.ts`, `comment.repository.ts` | `post.service.ts`, `comment.service.ts` | `post.controller.ts` | `post.routes.ts` | Post, Comment |
+| `posts` | `post.repository.ts`, `comment.repository.ts` | `post.service.ts`, `comment.service.ts`, `post.policy.ts` | `post.controller.ts` | `post.routes.ts` | Post, Comment |
 | `friends` | `friend.repository.ts` | `friend.service.ts`, `friend.policy.ts` | `friend.controller.ts` | `friend.routes.ts` | Friend |
 | `messages` | `message.repository.ts` | `message.service.ts` | `message.controller.ts` | `message.routes.ts` | Messenger |
 | `notifications` | `notification.repository.ts` | `notification.service.ts`, `notification.subscribers.ts` | `notification.controller.ts` | `notification.routes.ts` | Notification |
@@ -274,17 +274,19 @@ Room membership is set at connection time using the JWT-derived `socket.data.use
 ### 5.2 Feed
 
 1. `Home` calls `GET /api/post/getPostPagenation?page=N&limit=3`.
-2. `postService.getFeed` clamps pagination (limit ≤ 50), runs `countDocuments` and `find().populate("creatorId", "imageUrl name").sort({createdAt:-1}).skip().limit()`.
-3. Response: `{ posts, totalPosts, hasMore, userId }`.
-4. `PostContainer` renders `Post`; each `Post` owns likes and lazily loads comments.
+2. `postService.getFeed` clamps pagination (limit ≤ 50), loads the viewer's accepted friend IDs, and applies `post.policy.buildPostVisibilityFilter`.
+3. The same filter is used for `countDocuments` and `find().populate("creatorId", "imageUrl name").sort({createdAt:-1}).skip().limit()`.
+4. Response: `{ posts, totalPosts, hasMore, userId }`.
+5. `PostContainer` renders `Post`; each `Post` owns likes and lazily loads comments.
 
 ### 5.3 Create Post
 
-1. `CreatePost` builds `FormData` (`content`, repeated `media`).
+1. `CreatePost` builds `FormData` (`content`, `visibility`, repeated `media`).
 2. `POST /api/post/createPost` with `upload.array("media", 10)`.
-3. `postService.createPost` validates non-empty, uploads all files via `Promise.all`, maps Cloudinary results to `{type, url, publicId, thumbnail}`, persists Post.
+3. `postService.createPost` validates non-empty and visibility, uploads all files via `Promise.all`, maps Cloudinary results to `{type, url, publicId, thumbnail}`, persists Post with `visibility` (default `public`).
 4. Controller returns `{ message, newPost }`; frontend prepends the raw post to the feed.
 5. **Known issue:** the new post's `creatorId` is a plain ObjectId, not populated, so `PostHead` cannot render author name/avatar correctly until refresh.
+6. Owner edits go through `EditPostDialog` → `PUT /api/post/updatePost/:postId`; the populated post replaces the feed/detail item.
 
 ### 5.4 Like + Notification
 
@@ -362,7 +364,7 @@ See `docs/DATABASE.md` for full detail. Summary:
 | Cookie-based JWT instead of Authorization header | Simpler SPA auth | Requires CSRF strategy; Socket.IO now verifies the same cookie |
 | In-process EventEmitter | Decouple notifications from post/comment services | Not durable, not multi-instance |
 | Cloudinary for media | Avoid serving files from Render | Extra latency/cost; cleanup complexity |
-| Global feed (no privacy filter) | Simplicity | All posts visible to all authenticated users |
+| Visibility-filtered feed | Privacy with service-level policy | Uses a friend-ID list per feed request; hidden posts return 404 |
 | Separate settings layout with responsive sidebar/tabs | UX choice | Still renders its own Navbar; could share the main app shell later |
 | Frontend JavaScript despite TS backend | Migration in progress | No shared types/contracts |
 

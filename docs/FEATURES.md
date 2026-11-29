@@ -132,15 +132,15 @@
 - **Missing:** Avatar removal, cache invalidation.
 - **Improvements:** Delete replaced avatar and return a fully normalized user DTO.
 
-### 2.4 Highlights — Status 2
+### 2.4 Highlights - Status 1
 
-- **Description:** Pin a media item from one of your posts as a profile highlight with a short memo.
-- **Implementation:** `ProfileHighlights.jsx` two-step modal (memo → media selection); `highlight.service.ts` validates ownership/type/memo length, pushes into `User.highlight`; `mapHighlights` resolves the selected media.
-- **API:** `POST /api/highlight/addHighlight`, `GET /api/highlight/getHighlights` (auth; also under `/api/auth`).
-- **Database:** `User.highlight[]` (`post`, `meidaIndex`, `type`, `memo`).
-- **Limitations:** No edit/delete/reorder; memo length 24; frontend always sends `type: "image"` even for videos; empty highlights returns 404 (frontend shows an error toast); no validation that `mediaIndex` exists; field name typo `meidaIndex` is persisted.
-- **Missing:** Delete/edit, video type detection, empty-state 200 response.
-- **Improvements:** Add delete/edit endpoints, derive type from media, migrate typo, return `[]` instead of 404.
+- **Description:** Pin image/video media from your posts as named profile highlights, view them in a story-style overlay, and delete them.
+- **Implementation:** `ProfileHighlights.jsx` uses `HighlightRow`, `HighlightViewer`, and `CreateHighlightDialog`. Creation selects media first, then names the highlight; `highlight.service.ts` validates ownership/type/memo length and pushes into `User.highlight`. Deletion uses `DELETE /highlight/deleteHighlight/:highlightId`; `mapHighlights` returns the highlight `id`, media URL/thumbnail/type, memo, and caption. Other profiles use the same row/viewer from `OtherProfile.jsx`.
+- **API:** `POST /api/highlight/addHighlight`, `GET /api/highlight/getHighlights`, `DELETE /api/highlight/deleteHighlight/:highlightId` (auth; also under `/api/auth`).
+- **Database:** `User.highlight[]` (`_id`, `post`, `meidaIndex`, `type`, `memo`).
+- **Limitations:** One media item per highlight (not an Instagram-style collection of stories); memo length 24; no edit/reorder; empty highlights returns 404; no validation that `mediaIndex` exists; field name typo `meidaIndex` is persisted.
+- **Missing:** Multi-item highlights, edit/reorder, empty-state 200 response.
+- **Improvements:** Add `items[]` with migration, reorder/edit support, and return `[]` instead of 404.
 
 ### 2.5 Settings Pages — Status 1
 
@@ -163,21 +163,21 @@
 
 ### 3.1 Create Post — Status 1
 
-- **Description:** Publish text and up to 10 media files.
-- **Implementation:** `CreatePostCart.jsx` sends multipart; `post.service.ts` validates non-empty, uploads via `Promise.all` to Cloudinary, maps media, creates Post.
-- **API:** `POST /api/post/createPost` (auth, multipart `content`, `media[]`).
+- **Description:** Publish text and up to 10 media files with a visibility level.
+- **Implementation:** `CreatePostCart.jsx` sends multipart with `visibility`; `PostPrivacySelect.jsx` provides Public/Friends/Only me; `post.service.ts` validates visibility and non-empty content, uploads via `Promise.all` to Cloudinary, maps media, creates Post.
+- **API:** `POST /api/post/createPost` (auth, multipart `content`, `visibility?`, `media[]`).
 - **Database:** `Post`.
 - **Limitations:** No content max length; no upload validation; `mapUploadedMedia` trusts Cloudinary `resource_type` (`raw`/`image`/`video`) but the model enum is `image|video|audio`, so non-image/video files fail after upload; audio is never uploaded as audio; returned post is unpopulated, breaking author rendering in the feed until refresh.
-- **Missing:** Drafts, scheduling, privacy, hashtags, mentions, edit-before-publish.
+- **Missing:** Drafts, scheduling, hashtags, mentions, edit-before-publish.
 - **Improvements:** Add validation, normalize media types, populate creator in the response.
 
 ### 3.2 Feed and Infinite Scroll — Status 1
 
 - **Description:** Reverse-chronological global feed with infinite scroll.
-- **Implementation:** `Home.jsx` uses `IntersectionObserver`, requests page N with limit 3, appends posts; `PostContainer.jsx` renders cards; backend clamps page/limit and computes `hasMore`.
+- **Implementation:** `Home.jsx` uses `IntersectionObserver`, requests page N with limit 3, appends posts; `PostContainer.jsx` renders cards; backend clamps page/limit, applies the viewer's post-visibility filter, and computes `hasMore` from the same filtered count.
 - **API:** `GET /api/post/getPostPagenation?page=&limit=` (auth).
 - **Database:** `Post` + populated `creatorId`.
-- **Limitations:** Not friends/privacy filtered; `countDocuments` + `skip/limit` per page; new posts are prepended unpopulated; no deduplication if pages shift; limit hard-coded to 3 in the frontend.
+- **Limitations:** `countDocuments` + `skip/limit` per page; new posts are prepended unpopulated; no deduplication if pages shift or visibility changes between pages; limit hard-coded to 3 in the frontend.
 - **Missing:** Cursor pagination, ranking, refresh, pull-to-refresh, per-post realtime updates.
 - **Improvements:** Add indexes and cursor pagination; return populated creator on create.
 
@@ -187,17 +187,17 @@
 - **Implementation:** `PostAction.jsx` optimistically updates local likes, calls API, rolls back on failure; backend `$addToSet`/`$pull`, emits `post.liked` for notifications. `PostLikeCommentCount.jsx` opens `PostLikesDialog.jsx`, which loads the liker list and links each user to their profile.
 - **API:** `PUT /api/post/like_dislikePost/:postId`, `GET /api/post/getPostLikes/:postId` (auth).
 - **Database:** `Post.likes[]` (user IDs; no like timestamps).
-- **Limitations:** The likes array is unbounded; the list is limited to 50 by default (max 100); ordering is approximate because likes have no timestamps; no reaction types; concurrent toggles can race.
+- **Limitations:** The likes array is unbounded; the list is limited to 50 by default (max 100); ordering is approximate because likes have no timestamps; no reaction types; concurrent toggles can race. Hidden posts return 404 for both like and liker-list endpoints.
 - **Missing:** Reaction types, exact like timestamps, infinite-scroll liker list.
 - **Improvements:** Store like events/subdocuments with timestamps and add indexes/pagination for likers.
 
 ### 3.4 Comments (Create/List) — Status 1
 
 - **Description:** Add text and/or an image comment; list comments for a post.
-- **Implementation:** `CommentInput.jsx` posts multipart; `comment.service.ts` validates non-empty, checks post, uploads image, creates Comment, pushes id to `Post.comments`, returns populated comment; `Post.jsx` lazy-loads comments in a modal.
+- **Implementation:** `CommentInput.jsx` posts multipart; `comment.service.ts` validates non-empty, checks post visibility before upload, uploads image, creates Comment, pushes id to `Post.comments`, returns populated comment; `Post.jsx` lazy-loads comments in a modal.
 - **API:** `POST /api/post/sendComment/:postId`, `GET /api/post/getAllComments/:postId` (auth).
 - **Database:** `Comment`, `Post.comments[]`.
-- **Limitations:** No pagination; newest-first list; no replies; comment images never deleted; duplicated references; modal overlay is not fixed/full-screen.
+- **Limitations:** No pagination; newest-first list; no replies; comment images never deleted; duplicated references; modal overlay is not fixed/full-screen. Comments return 404 when the parent post is hidden.
 - **Missing:** Replies, mentions, pagination, edit history, moderation.
 - **Improvements:** Paginate, add replies, delete media with comment, fix modal shell.
 
@@ -228,34 +228,39 @@
 - **Missing:** Undo, audit trail, cascade for highlights pointing at the post.
 - **Improvements:** Add cleanup for comment media and highlights; consider soft delete.
 
-### 3.8 Edit Post — Status 4
+### 3.8 Edit Post — Status 1
 
-- **Description (intended):** Edit post text.
-- **Implementation:** Backend `PUT /api/post/updatePost` and `PUT /api/post/updatePost/:postId` update `content` for the owner. The post menu now hides the edit action because no edit UI is implemented, so there is no runtime error.
-- **Missing:** Frontend edit modal/service and feed update.
-- **Improvement:** Add the owner-only edit flow and wire it to the existing endpoints. See roadmap P0-06.
+- **Description:** Edit post text and visibility.
+- **Implementation:** `EditPostDialog.jsx` opens from the owner's post menu, edits content and `visibility`, calls `PUT /api/post/updatePost/:postId`, and updates the feed/detail state through `onPostUpdated`. Backend supports content-only, visibility-only, or both and returns the populated post.
+- **API:** `PUT /api/post/updatePost`, `PUT /api/post/updatePost/:postId`.
+- **Database:** `Post.content`, `Post.visibility`.
+- **Limitations:** Existing content cannot be cleared on a media post; no edit history.
+- **Improvement:** Add clearing support and edit history if required.
 
 ### 3.9 Single Post View — Status 1
 
 - **Description:** Fetch and display one post with likes, comments, and inline comment creation.
-- **Implementation:** `PostDetailPage.jsx` fetches `/post/getSinglePost/:postId`; `Post.jsx` renders inline comments when `inlineComments` is set; `PostHead` timestamp and profile media grids link to the detail page.
+- **Implementation:** `PostDetailPage.jsx` fetches `/post/getSinglePost/:postId`; the backend enforces post visibility and returns 404 for hidden/missing posts; `Post.jsx` renders inline comments when `inlineComments` is set; `PostHead` timestamp and profile media grids link to the detail page.
 - **API:** `GET /api/post/getSinglePost/:postId` (**auth**).
-- **UI:** `/post/:postId` route inside the protected layout.
-- **Limitations:** No privacy enforcement beyond auth; comment pagination is absent.
-- **Improvement:** Add visibility rules and comment pagination.
+- **UI:** `/post/:postId` route inside the protected layout; hidden posts show the existing “Post unavailable” state.
+- **Limitations:** Comment pagination is absent.
+- **Improvement:** Add comment pagination.
 
 ### 3.10 Post Search — Status 4
 
 - **Description (backend):** Mongo `$text` search over post content, sorted by text score.
 - **API:** `GET /api/post/getSearchedPost` (auth; reads `req.body.searchPost` on a GET) and `POST /api/search/posts` (auth).
 - **UI:** None.
-- **Limitations:** No UI, no pagination, GET-with-body anti-pattern, no hashtag support.
+- **Limitations:** No UI, no pagination, GET-with-body anti-pattern, no hashtag support; results are visibility-filtered.
 - **Improvement:** Add a search results page, use POST or query params consistently, paginate.
 
-### 3.11 Post Privacy — Status 6
+### 3.11 Post Privacy — Status 1
 
-- README claims Public/Friends/Only Me. There is no field, filter, or UI. Every authenticated user sees every post in the global feed.
-- **Improvement:** Add `visibility` to Post, friendship-aware query, UI control, and enforcement on single-post/comment access.
+- **Options:** Public (any signed-in user), Friends (author + accepted friends), Only me (author). “Followers” is not used because the project has friends, not a follow graph; Close Friends/Custom Audience are out of scope.
+- **Implementation:** `Post.visibility`; `post.policy.ts` shared visibility rules; create/edit selector and `PostPrivacyBadge`; feed/profile/search/single-post filters; comments/likes check parent visibility. Hidden posts return 404 rather than 403.
+- **Database:** `Post.visibility`, backfill script `npm run backfill:post-privacy`.
+- **Limitations:** Cloudinary asset URLs remain public if copied; already-downloaded posts may remain visible in a client until its next request; anonymous guests are not supported; profile `profileVisibility` is separate, so a public post can still appear in the global feed when the author’s profile is friends-only.
+- **Improvement:** Add signed/proxied media and optional realtime invalidation for open clients.
 
 ### 3.12 Hashtags — Status 6
 
@@ -285,7 +290,7 @@
 
 ### 3.17 Post Media Rendering — Status 1 (basic)
 
-- `PostContent.jsx` supports image/video/audio and grids 1/2/2+ items; `ProfilePostsGrid.jsx` renders the first media item with a `+N` badge.
+- `PostContent.jsx` supports image/video/audio; feed posts use a 1-column layout for one item and a 2-column grid for multiple items, while the post detail page stacks multiple items in a single column with larger `object-contain` media. `ProfilePostsGrid.jsx` renders the first media item with a `+N` badge and a privacy indicator for non-public posts; `PostPrivacyBadge` is shown in the feed/detail header.
 - **Limitations:** Audio upload path does not produce `type: "audio"`; video thumbnails are derived by appending `.jpg` to the secure URL, which is not a guaranteed transformation; no lightbox.
 
 ---
@@ -310,11 +315,11 @@
 
 ### 4.3 Friends/Requests/All-Users Lists — Status 1
 
-- **Implementation:** `FriendContainer.jsx` + `FriendTabs.jsx`; backend populates arrays and maps to `{_id,name,email,imageUrl}`.
+- **Implementation:** `FriendContainer.jsx` owns tab state and loading (`loading`/`success`/`error`), switches tabs immediately, ignores stale responses, and renders `FriendGridSkeleton` while a tab request is pending, `FriendErrorState` with retry on failure, and `NoDataFriends` for empty lists. `FriendTabs.jsx` is presentational. Backend populates arrays and maps to `{_id,name,email,imageUrl}`.
 - **API:** `GET /api/friend/getAllFriends`, `/getAllRequest`, `/getAllUsers` (auth).
 - **Database:** `Friend`, `User`.
-- **Limitations:** `getAllUsers` now returns only addable users (server excludes self, friends, pending requests, and blocked users), but still includes email with no pagination/search; arrays can contain deleted users (mapper filters nulls); no relationship status in the list; the addable-users request runs on page load and sets the "Add Friends" tab.
-- **Improvement:** Paginate, exclude sensitive fields, include relationship state, add search.
+- **Limitations:** `getAllUsers` now returns only addable users (server excludes self, friends, pending requests, and blocked users), but still includes email with no pagination/search; arrays can contain deleted users (mapper filters nulls); no relationship status in the list; each tab switch refetches (no cache), which the skeleton covers.
+- **Improvement:** Paginate, exclude sensitive fields, include relationship state, add search and optional caching.
 
 ### 4.4 Remove Friend — Status 6
 
@@ -432,7 +437,7 @@
 
 ### 6.4 Mark Read / Delete / Clear All — Status 1
 
-- **Implementation:** Shared provider actions call the APIs and update local state; page and popup stay consistent. `PATCH /read-all` is added for efficient bulk marking.
+- **Implementation:** Shared provider actions optimistically update local state and reconcile with the APIs; page and popup stay consistent. Mark-all shows a pending state and rolls back if the request fails. `PATCH /read-all` matches `isRead: { $ne: true }`, so legacy notifications with a missing/null flag are updated too.
 - **API:** `PATCH /api/notification/read-all`, `PATCH /api/notification/read/:id`, `DELETE /api/notification/:id`, `DELETE /api/notification/` (auth).
 - **UI:** Popup and page both expose actions; unread count is derived from `isRead`.
 - **Improvement:** Add optimistic updates for delete/clear and pagination.
@@ -486,7 +491,7 @@
 
 ### 8.3 Skeletons/Loading States — Status 2
 
-- Two post skeleton components; only the one in `components/Skeletons` is used. Comments show "Loading comments…"; chat shows an empty state; profiles/friends/search lack skeletons.
+- Two post skeleton components; only the one in `components/Skeletons` is used. Friends uses a card-grid skeleton for tab loads. Comments show "Loading comments…"; chat shows an empty state; profiles/search still lack skeletons.
 - **Improvement:** Standardize one skeleton set; add per-feature loading/error states.
 
 ### 8.4 Optimistic Updates — Status 2
@@ -496,8 +501,8 @@
 
 ### 8.5 Error/Empty States — Status 2
 
-- Some empty states exist (feed end, no friends, no notifications, empty chat); errors are mostly `console.error` + toast. No error boundary.
-- **Improvement:** Add an error boundary, standardized error toasts, retry actions.
+- Some empty states exist (feed end, no friends, no notifications, empty chat); errors are mostly `console.error` + toast. Friends tab loads show an inline error card with retry. No error boundary.
+- **Improvement:** Add an error boundary, standardized error toasts, retry actions for the remaining features.
 
 ### 8.6 Accessibility — Status 2
 
@@ -572,12 +577,12 @@
 
 | Status | Features |
 |---|---|
-| **1 Fully implemented (basic)** | Register, login, session guard, email verification, password reset, verified email change, create post, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
-| **2 Partial** | Logout, edit profile, highlights, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs, auth email delivery (SMTP credentials pending) |
+| **1 Fully implemented (basic)** | Register, login, session guard, email verification, password reset, verified email change, create post, post edit, post privacy, feed, like, comments CRUD, delete post, send/accept friend, friends/requests/users lists, highlights with viewer/delete, 1:1 messaging, notification persistence/page, user search, other profile, own profile baseline |
+| **2 Partial** | Logout, edit profile, settings-account display, realtime messaging, conversation list, message notifications, audio/video calling, friend suggestions/network sidebar, skeletons, optimistic updates, error states, responsive layout, env hygiene, TypeScript migration, docs, auth email delivery (SMTP credentials pending) |
 | **3 UI only** | Settings privacy/security/notification pages, bookmarks icon, dark mode, group tabs |
-| **4 API only** | Post edit backend, post search, block field |
+| **4 API only** | Post search, block field |
 | **5 Broken/inconsistent** | Settings forms, branding/metadata |
-| **6 Not implemented** | Refresh tokens, roles, global rate limiting/sanitization, privacy, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, component/protocol tests, observability, jobs, migrations |
+| **6 Not implemented** | Refresh tokens, roles, global rate limiting/sanitization, hashtags, bookmarks, remove friend, typing, read receipts, online status, grouped notifications, admin/moderation, component/protocol tests, observability, jobs, migrations |
 | **7 Redundant** | Unused socket module, duplicate skeletons, dead friend service, unused dependencies, duplicate mounts/endpoints |
 
 ---
@@ -628,7 +633,7 @@ flowchart TD
 | Hashtags | Not implemented |
 | Save/bookmark posts | Not implemented (icon only) |
 | Nested comments with edit/delete/like | Top-level comments only; replies schema unused |
-| Post privacy (Public/Friends/Only Me) | Not implemented |
+| Post privacy (Public/Friends/Only Me) | Implemented; “Followers” maps to Friends, and Cloudinary URLs remain directly accessible if copied |
 | Trending posts feed | Not implemented; static panel removed |
 | Remove friends | Not implemented |
 | Typing indicator | Not implemented |

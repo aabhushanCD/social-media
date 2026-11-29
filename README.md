@@ -84,13 +84,14 @@ The following work end-to-end on the happy path:
 
 - View your own profile and other users' profiles.
 - Edit name, bio, and avatar.
-- Create and display profile highlights from your own posts.
+- Create, view, and delete story-style profile highlights from your own image/video posts.
 
 ### Posts and Feed
 
-- Create text/media posts (up to 10 files).
-- Reverse-chronological feed with infinite scroll.
+- Create text/media posts (up to 10 files) with Public, Friends, or Only me visibility.
+- Reverse-chronological feed filtered by post visibility, with infinite scroll.
 - Like/unlike posts with optimistic UI.
+- Edit your own post text and visibility.
 - Delete your own posts.
 - Comment with text and/or an image.
 - Edit, delete, and like comments (ownership enforced by the API).
@@ -141,10 +142,10 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 
 | Area | Status |
 |---|---|
-| Post editing | Backend exists, but the post menu hides Edit because no edit UI is implemented |
+| Post editing | Owner-only dialog edits text and visibility; clearing text on a media post is not supported |
 | Audio/video calls | Core flow implemented; inline call history appears in chat, TURN is required for restrictive networks, output routing is browser-dependent, and real-device/automated testing is pending |
 | Remove/decline/block friends | Not implemented (block is schema-only) |
-| Post privacy (Public/Friends/Only Me) | Not implemented |
+| Post privacy (Public/Friends/Only Me) | Implemented across feed, profile, search, detail, comments, and likes; “Followers” maps to Friends |
 | Hashtags, mentions, trending posts | Not implemented (the former hard-coded trend panel was removed) |
 | Saved/bookmarked posts | Not implemented (icon only) |
 | Typing indicators, read receipts, online status | Not implemented |
@@ -152,7 +153,7 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 | Dark mode | CSS tokens exist, but there is no theme toggle |
 | Refresh tokens, roles/admin | Not implemented (email verification is implemented) |
 | Rate limiting, input sanitization, CSRF protection | Auth routes have in-memory throttling; no global limiter, sanitization, or CSRF protection |
-| Automated tests | Backend unit tests (43) and frontend helper tests (19) exist; no component/browser/WebRTC tests yet |
+| Automated tests | Backend unit tests (69) and frontend helper tests (21) exist; no component/browser/WebRTC tests yet |
 | CI | Configured for backend typecheck/build/test and frontend lint/build/test |
 
 The full list, including per-feature implementation details and improvement notes, is in [docs/FEATURES.md](docs/FEATURES.md). Known technical debt is tracked in [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md).
@@ -284,6 +285,7 @@ The frontend does not currently read environment variables. API/socket URLs are 
 | `npm start` | Run the compiled server |
 | `npm test` | Run backend unit tests with the Node test runner |
 | `npm run backfill:auth-email` | Mark existing users verified and normalize emails |
+| `npm run backfill:post-privacy` | Set missing/invalid post visibility to public |
 
 ### Frontend (`frontend/`)
 
@@ -311,10 +313,11 @@ Deployment checklist:
 2. Add the deployed frontend origin to `CLIENT_URL_*` and set `CLIENT_URL` to the public app URL (used in email links).
 3. Configure `SMTP_*`/`MAIL_FROM` and verify a test verification/reset email; without `SMTP_HOST`, production mail throws.
 4. Run `npm run backfill:auth-email` once against the production database to mark existing users verified and normalize emails.
-5. Set `NODE_ENV=production` so cookies use `secure`/`SameSite=None`.
-6. Update `frontend/src/utils/constants.js` if the backend URL changes.
-7. Verify CORS and the auth cookie across domains.
-8. Do not deploy uploaded files from `Backend/public/uploads/`; production media lives in Cloudinary.
+5. Run `npm run backfill:post-privacy` once to mark existing posts public.
+6. Set `NODE_ENV=production` so cookies use `secure`/`SameSite=None`.
+7. Update `frontend/src/utils/constants.js` if the backend URL changes.
+8. Verify CORS and the auth cookie across domains.
+9. Do not deploy uploaded files from `Backend/public/uploads/`; production media lives in Cloudinary.
 
 ---
 

@@ -97,7 +97,7 @@ The same router is mounted twice.
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| GET | `/profile/getUserProfile/:Id` | Yes | path user id | 200 `{success,user,posts,highlights,restricted}` | Also `/auth/getUserProfile/:Id`; `user` is `{_id,name,imageUrl,bio,totalFriends}` (no email); `restricted:true` when the profile is friends-only and the requester is not a friend |
+| GET | `/profile/getUserProfile/:Id` | Yes | path user id | 200 `{success,user,posts,highlights,restricted}` | Also `/auth/getUserProfile/:Id`; `user` is `{_id,name,imageUrl,bio,totalFriends}` (no email); `restricted:true` when the profile is friends-only and the requester is not a friend; posts/highlights are filtered by post `visibility` |
 | PUT | `/profile/updateProfile` | Yes | multipart `name?`, `bio?`, `phoneNumber?`, `address?`, `profile?` | 200 `{success,message,user}` | Also `/auth/updateProfile`; at least one field required; empty `bio`/`address` clears them |
 
 ### 4.3 Highlights (`/api/auth` and `/api/highlight`)
@@ -105,27 +105,28 @@ The same router is mounted twice.
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
 | POST | `/highlight/addHighlight` | Yes | JSON `{postId, mediaIndex, memo, type}` | 200 `{success,message}` | Ownership + memo ≤ 24 enforced; `mediaIndex` stored as `meidaIndex` |
-| GET | `/highlight/getHighlights` | Yes | — | 200 `{success,highlights}` | Returns 404 when none |
+| GET | `/highlight/getHighlights` | Yes | — | 200 `{success,highlights}` | Own highlights; returns 404 when none; each item has `id`, `postId`, `caption`, `mediaUrl`, `thumbnail`, `mediaType`, `memo`, `type` |
+| DELETE | `/highlight/deleteHighlight/:highlightId` | Yes | path id | 200 `{success,message,highlightId}` | Owner only; removes the highlight subdocument, not the post or media |
 
 ### 4.4 Posts and Comments (`/api/post`)
 
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
-| POST | `/post/createPost` | Yes | multipart `content`, `media[]` (max 10) | 200 `{message,newPost}` | Unpopulated creator |
-| GET | `/post/getPostPagenation` | Yes | query `page`, `limit` | 200 `{success,message,posts,totalPosts,hasMore,userId}` | Default limit 3, max 50 |
-| GET | `/post/getSearchedPost` | Yes | body `searchPost` (GET body) | 200 `{success,posts,count}` | Anti-pattern; duplicate of `/search/posts` |
+| POST | `/post/createPost` | Yes | multipart `content`, `visibility?` (`public`/`friends`/`onlyMe`), `media[]` (max 10) | 200 `{message,newPost}` | Defaults to `public`; unpopulated creator |
+| GET | `/post/getPostPagenation` | Yes | query `page`, `limit` | 200 `{success,message,posts,totalPosts,hasMore,userId}` | Default limit 3, max 50; only visible posts; count/hasMore use the same visibility filter |
+| GET | `/post/getSearchedPost` | Yes | body `searchPost` (GET body) | 200 `{success,posts,count}` | Anti-pattern; duplicate of `/search/posts`; visibility-filtered |
 | DELETE | `/post/deletePost/:postId` | Yes | path id | 200 `{success,message}` | Owner only |
-| PUT | `/post/updatePost` | Yes | JSON `{postId,newContent}` | 200 `{success,message,post}` | Owner only |
-| PUT | `/post/updatePost/:postId` | Yes | JSON `{newContent}` | 200 `{success,message,post}` | Same handler as above |
-| GET | `/post/getSinglePost/:postId` | Yes | path id | 200 `{post}` | Used by `/post/:postId` detail page |
-| GET | `/post/myPost` | Yes | — | 200 `{success,posts}` | Unpopulated posts |
-| PUT | `/post/like_dislikePost/:postId` | Yes | path id | 200 `{success,message,likes}` | Toggles; emits notification |
-| GET | `/post/getPostLikes/:postId` | Yes | query `limit?` | 200 `{success,total,returned,hasMore,users}` | Likers with `{_id,name,imageUrl}`; limit 50, max 100 |
-| POST | `/post/sendComment/:postId` | Yes | multipart `commentText`, `file?` | 200 `{message,success,newComment}` | Text or image required |
-| GET | `/post/getAllComments/:postId` | Yes | path id | 200 `{success,message,comments}` | Newest first; no pagination |
-| DELETE | `/post/deleteComment/:postId/comment/:commentId` | Yes | path ids | 200 `{success,message}` | Comment author or post owner |
-| PUT | `/post/editComment/:commentId` | Yes | JSON `{commentText}` | 200 `{success,message,comment}` | Comment author only |
-| PUT | `/post/likeComment/:commentId` | Yes | path id | 200 `{success,message,totalLike}` | `totalLike` is an array of user ids |
+| PUT | `/post/updatePost` | Yes | JSON `{postId,newContent?,visibility?}` | 200 `{success,message,post}` | Owner only; at least one field |
+| PUT | `/post/updatePost/:postId` | Yes | JSON `{newContent?,visibility?}` | 200 `{success,message,post}` | Same handler; returns populated post |
+| GET | `/post/getSinglePost/:postId` | Yes | path id | 200 `{post}` | 404 when hidden or missing |
+| GET | `/post/myPost` | Yes | — | 200 `{success,posts}` | All own posts, including onlyMe; unpopulated |
+| PUT | `/post/like_dislikePost/:postId` | Yes | path id | 200 `{success,message,likes}` | Toggles; 404 when post is hidden; emits notification |
+| GET | `/post/getPostLikes/:postId` | Yes | query `limit?` | 200 `{success,total,returned,hasMore,users}` | 404 when hidden; likers with `{_id,name,imageUrl}`; limit 50, max 100 |
+| POST | `/post/sendComment/:postId` | Yes | multipart `commentText`, `file?` | 200 `{message,success,newComment}` | 404 when hidden; text or image required |
+| GET | `/post/getAllComments/:postId` | Yes | path id | 200 `{success,message,comments}` | 404 when hidden; newest first; no pagination |
+| DELETE | `/post/deleteComment/:postId/comment/:commentId` | Yes | path ids | 200 `{success,message}` | 404 when hidden; comment author or post owner |
+| PUT | `/post/editComment/:commentId` | Yes | JSON `{commentText}` | 200 `{success,message,comment}` | 404 when parent post hidden; comment author only |
+| PUT | `/post/likeComment/:commentId` | Yes | path id | 200 `{success,message,totalLike}` | 404 when parent post hidden; `totalLike` is an array of user ids |
 
 ### 4.5 Friends (`/api/friend`)
 
@@ -154,7 +155,7 @@ No endpoints for decline, remove, block, or relationship status.
 | Method | Path | Auth | Input | Success response | Notes |
 |---|---|---|---|---|---|
 | GET | `/notification` | Yes | — | 200 `{success,notifications}` | Newest first; no pagination; like/comment preferences are enforced at creation |
-| PATCH | `/notification/read-all` | Yes | — | 200 `{success,modifiedCount}` | Marks all unread notifications read |
+| PATCH | `/notification/read-all` | Yes | — | 200 `{success,modifiedCount}` | Marks all unread notifications read, including legacy documents with a missing/null `isRead` |
 | PATCH | `/notification/read/:id` | Yes | path id | 200 `{success,notification}` | Receiver-scoped |
 | DELETE | `/notification/:id` | Yes | path id | 200 `{success,message}` | Receiver-scoped |
 | DELETE | `/notification/` | Yes | — | 200 `{success,message}` | Clears all for receiver |
@@ -232,11 +233,26 @@ Content-Type: multipart/form-data
 Cookie: accessToken=<jwt>
 
 content=Hello
+visibility=friends
 media=<binary>
 ```
 
 ```json
-{ "message": "Successfully Posted!", "newPost": { "_id": "...", "creatorId": "...", "content": "Hello", "media": [], "likes": [], "comments": [] } }
+{ "message": "Successfully Posted!", "newPost": { "_id": "...", "creatorId": "...", "content": "Hello", "visibility": "friends", "media": [], "likes": [], "comments": [] } }
+```
+
+### Update post
+
+```http
+PUT /api/post/updatePost/<postId>
+Content-Type: application/json
+Cookie: accessToken=<jwt>
+
+{ "newContent": "Updated text", "visibility": "onlyMe" }
+```
+
+```json
+{ "success": true, "message": "successfully update post", "post": { "_id": "...", "creatorId": { "_id": "...", "name": "...", "imageUrl": "..." }, "content": "Updated text", "visibility": "onlyMe", "media": [], "likes": [], "comments": [] } }
 ```
 
 ### Error
@@ -253,7 +269,7 @@ media=<binary>
 | Auth | required fields, email format, password ≥ 8, normalized email, verification/reset/email-change token type and expiry; generic public email responses |
 | Profile | name ≤ 80, bio ≤ 50, address ≤ 200, phone 7–15 digits; email is read-only outside the verified email-change flow |
 | Settings | privacy enums, boolean toggles, at least one changed field |
-| Post | non-empty content or media |
+| Post | non-empty content or media; `visibility` is `public`, `friends`, or `onlyMe`; update requires at least one changed field |
 | Comment | non-empty text or file |
 | Message | non-empty text or file; receiver exists; delete scope `me|everyone`; `everyone` sender-only; participant check |
 | Friend | target exists, not self, no duplicate/pending/friendship conflict |
