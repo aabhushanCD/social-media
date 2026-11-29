@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BellOff, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
+import { BellOff, CheckCheck, Loader2, RefreshCw, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -50,6 +50,7 @@ const NotificationPage = () => {
     unreadCount,
     loading,
     error,
+    markingAll,
     refresh,
     markRead,
     markAllRead,
@@ -109,11 +110,16 @@ const NotificationPage = () => {
             variant="outline"
             size="sm"
             className="gap-1.5 text-xs"
-            disabled={unreadCount === 0}
+            aria-busy={markingAll}
+            disabled={unreadCount === 0 || markingAll}
             onClick={markAllRead}
           >
-            <CheckCheck size={14} />
-            Mark all read
+            {markingAll ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <CheckCheck size={14} />
+            )}
+            {markingAll ? "Marking..." : "Mark all read"}
           </Button>
 
           {confirmClear ? (

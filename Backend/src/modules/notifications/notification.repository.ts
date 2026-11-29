@@ -26,7 +26,9 @@ export const createNotificationRepository = ({ NotificationModel }) => ({
 
   async markAllRead(receiverId) {
     return NotificationModel.updateMany(
-      { receiverId, isRead: false },
+      // `$ne: true` also matches legacy documents where `isRead` is
+      // missing or null; `isRead: false` would skip them.
+      { receiverId, isRead: { $ne: true } },
       { $set: { isRead: true } },
     );
   },

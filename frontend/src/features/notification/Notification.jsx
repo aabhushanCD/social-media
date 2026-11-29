@@ -12,6 +12,7 @@ const Notification = ({ onClose }) => {
     unreadCount,
     loading,
     error,
+    markingAll,
     refresh,
     markRead,
     markAllRead,
@@ -45,12 +46,17 @@ const Notification = ({ onClose }) => {
           <button
             type="button"
             aria-label="Mark all notifications as read"
+            aria-busy={markingAll}
             title="Mark all as read"
-            disabled={unreadCount === 0}
+            disabled={unreadCount === 0 || markingAll}
             className="rounded-md p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-40"
             onClick={markAllRead}
           >
-            <CheckCheck size={17} />
+            {markingAll ? (
+              <Loader2 size={17} className="animate-spin" />
+            ) : (
+              <CheckCheck size={17} />
+            )}
           </button>
           <button
             type="button"
