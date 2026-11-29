@@ -1,47 +1,59 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
+import { Bell, Lock, Shield, User } from "lucide-react";
 
-const buttons = [
-  { path: "account", name: "Account" },
-  { path: "privacy", name: "Privacy" },
-  { path: "security", name: "Security" },
-  { path: "notification", name: "Notification" },
+const items = [
+  { path: "account", name: "Account", icon: User },
+  { path: "privacy", name: "Privacy", icon: Lock },
+  { path: "security", name: "Security", icon: Shield },
+  { path: "notification", name: "Notifications", icon: Bell },
 ];
 
-const NavBarLink = ({ btm }) => {
-  return (
-    <NavLink
-      to={btm.path}
-      className={({ isActive }) =>
-        `block px-4 py-2 rounded-md transition ${
-          isActive
-            ? "bg-blue-500 text-white"
-            : "text-gray-700 hover:bg-gray-100"
-        }`
-      }
-    >
-      {btm.name}
-    </NavLink>
-  );
-};
+const ASidebar = () => (
+  <aside className="w-full md:w-56 md:shrink-0">
+    <div className="md:sticky md:top-20">
+      <div className="mb-3 hidden px-1 md:block">
+        <h2 className="text-sm font-semibold text-gray-900">Settings</h2>
+        <p className="mt-0.5 text-xs text-gray-500">
+          Manage your account and experience.
+        </p>
+      </div>
 
-const ASidebar = () => {
-  return (
-    <>
-      <aside className="w-64 border-r min-h-screen">
-        <div className="pb-8 pt-4 px-4">
-          <h1 className="text-2xl font-semibold">Settings</h1>
-          <p className="text-gray-500">Manage your experience</p>
-        </div>
+      <nav
+        aria-label="Settings sections"
+        className="flex gap-1 overflow-x-auto rounded-xl border border-gray-200 bg-white p-1.5 shadow-sm md:flex-col md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+      >
+        {items.map(({ path, name, icon }) => {
+          const Icon = icon;
 
-        <div className="flex flex-col gap-1 px-2">
-          {buttons.map((btm) => (
-            <NavBarLink key={btm.path} btm={btm} />
-          ))}
-        </div>
-      </aside>
-    </>
-  );
-};
+          return (
+            <NavLink
+              key={path}
+              to={path}
+              end
+              className={({ isActive }) =>
+                `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors md:px-3 md:py-2.5 ${
+                  isActive
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    size={17}
+                    className={isActive ? "text-blue-600" : "text-gray-400"}
+                  />
+                  {name}
+                </>
+              )}
+            </NavLink>
+          );
+        })}
+      </nav>
+    </div>
+  </aside>
+);
 
 export default ASidebar;
