@@ -14,6 +14,11 @@ export const createHighlightRouter = ({ highlightController, verifyToken }) => {
     verifyToken,
     asyncHandler(highlightController.getHighlights),
   );
+  router.delete(
+    "/deleteHighlight/:highlightId",
+    verifyToken,
+    asyncHandler(highlightController.deleteHighlight),
+  );
 
   return router;
 };

@@ -29,7 +29,7 @@ export const createHighlightService = ({ userRepository, postService }) => ({
       throw new ValidationError("Highlight memo must be 24 characters or less");
     }
 
-    const post = await postService.getSinglePost(postId);
+    const post = await postService.getSinglePost(postId, userId);
     const creatorId = post.creatorId?._id ?? post.creatorId;
 
     if (String(creatorId) !== String(userId)) {
@@ -60,5 +60,16 @@ export const createHighlightService = ({ userRepository, postService }) => ({
     }
 
     return mapHighlights(user.highlight);
+  },
+
+  async deleteHighlight({ userId, highlightId }) {
+    assertObjectId(highlightId, "highlight id");
+    const user = await userRepository.removeHighlight(userId, highlightId);
+
+    if (!user) {
+      throw new NotFoundError("Highlight not found");
+    }
+
+    return { highlightId };
   },
 });

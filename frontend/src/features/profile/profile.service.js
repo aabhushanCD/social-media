@@ -12,6 +12,10 @@ export const getHighlights = () => {
   return api.get("highlight/getHighlights/");
 };
 
+export const deleteHighlight = (highlightId) => {
+  return api.delete(`highlight/deleteHighlight/${highlightId}`);
+};
+
 // other user Profile to check their profile
 export const getUserProfile = (id) => {
   return api.get(`profile/getUserProfile/${id}`);
