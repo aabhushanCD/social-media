@@ -12,7 +12,7 @@ export const createSearchService = ({ userService, postService }) => ({
     return userService.searchUsers(query, userId);
   },
 
-  async searchPosts(searchPost) {
-    return postService.getSearchedPost(searchPost);
+  async searchPosts(searchPost, userId) {
+    return postService.getSearchedPost(searchPost, userId);
   },
 });

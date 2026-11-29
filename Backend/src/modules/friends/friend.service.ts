@@ -43,6 +43,10 @@ export const createFriendService = ({ friendRepository, userService }) => {
       return friendRepository.countFriends(actorId);
     },
 
+    async listFriendIds(actorId) {
+      return friendRepository.listFriendIds(actorId);
+    },
+
     async areFriends(actorId, targetId) {
       return friendRepository.areFriends(actorId, targetId);
     },

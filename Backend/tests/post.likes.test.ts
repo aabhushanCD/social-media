@@ -18,9 +18,15 @@ const createHarness = ({
     postId: string;
     options: { limit: number };
   }> = [];
+  const viewerId = objectId();
 
   const service = createPostService({
     postRepository: {
+      findById: async () => ({
+        _id: objectId(),
+        creatorId: viewerId,
+        visibility: "public",
+      }),
       findLikes: async (postId, options) => {
         calls.push({ postId, options });
         return result;
@@ -31,14 +37,15 @@ const createHarness = ({
     eventBus: {
       emit: () => {},
     },
+    friendService: {},
   });
 
-  return { service, calls };
+  return { service, calls, viewerId };
 };
 
 test("returns mapped post likers without private fields", async () => {
   const postId = objectId();
-  const { service } = createHarness({
+  const { service, viewerId } = createHarness({
     result: {
       total: 2,
       users: [
@@ -58,7 +65,7 @@ test("returns mapped post likers without private fields", async () => {
     },
   });
 
-  const likes = await service.getLikes(postId, { limit: "50" });
+  const likes = await service.getLikes(postId, viewerId, { limit: "50" });
 
   assert.equal(likes.total, 2);
   assert.equal(likes.returned, 2);
@@ -70,11 +77,11 @@ test("returns mapped post likers without private fields", async () => {
 });
 
 test("returns an empty list for a post with no likes", async () => {
-  const { service } = createHarness({
+  const { service, viewerId } = createHarness({
     result: { total: 0, users: [] },
   });
 
-  const likes = await service.getLikes(objectId());
+  const likes = await service.getLikes(objectId(), viewerId);
 
   assert.equal(likes.total, 0);
   assert.equal(likes.returned, 0);
@@ -83,22 +90,28 @@ test("returns an empty list for a post with no likes", async () => {
 });
 
 test("throws when the post does not exist", async () => {
-  const { service } = createHarness({ result: null });
+  const { service, viewerId } = createHarness({ result: null });
 
-  await assert.rejects(() => service.getLikes(objectId()), /Post not found/);
+  await assert.rejects(
+    () => service.getLikes(objectId(), viewerId),
+    /Post not found/,
+  );
 });
 
 test("clamps the likes limit and validates the post id", async () => {
   const postId = objectId();
-  const { service, calls } = createHarness({
+  const { service, calls, viewerId } = createHarness({
     result: { total: 1, users: [{ _id: objectId(), name: "A" }] },
   });
 
-  await service.getLikes(postId, { limit: "1000" });
-  await service.getLikes(postId, { limit: "invalid" });
+  await service.getLikes(postId, viewerId, { limit: "1000" });
+  await service.getLikes(postId, viewerId, { limit: "invalid" });
 
   assert.equal(calls[0].options.limit, 100);
   assert.equal(calls[1].options.limit, 50);
 
-  await assert.rejects(() => service.getLikes("not-an-id"), /post id/);
+  await assert.rejects(
+    () => service.getLikes("not-an-id", viewerId),
+    /post id/,
+  );
 });

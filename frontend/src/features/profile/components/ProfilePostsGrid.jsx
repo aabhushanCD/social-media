@@ -1,6 +1,8 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
+import PostPrivacyBadge from "@/features/post/components/PostPrivacyBadge";
+
 const ProfilePostsGrid = ({ posts }) => {
   return (
     <>
@@ -32,6 +34,16 @@ const ProfilePostsGrid = ({ posts }) => {
                     <div className="absolute top-2 right-2 bg-black/60 text-white text-xs px-2 py-1 rounded">
                       +{post.media.length - 1}
                     </div>
+                  )}
+
+                  {post.visibility && post.visibility !== "public" && (
+                    <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-1.5 py-1 text-white">
+                      <PostPrivacyBadge
+                        visibility={post.visibility}
+                        className="text-white"
+                        iconClassName="text-white"
+                      />
+                    </span>
                   )}
                 </>
               ) : (

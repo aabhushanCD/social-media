@@ -28,6 +28,11 @@ const postSchema = new mongoose.Schema(
     content: {
       type: String,
     },
+    visibility: {
+      type: String,
+      enum: ["public", "friends", "onlyMe"],
+      default: "public",
+    },
     media: [mediaSchema],
     likes: [
       {

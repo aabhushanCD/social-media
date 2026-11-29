@@ -4,7 +4,9 @@ import { Link, useNavigate } from "react-router-dom";
 import ToggleMenu from "@/components/ToggleMenu";
 import { timeAgo } from "@/utils/constants";
 
-const PostHead = ({ currentUser, post, handlePostDelete }) => {
+import PostPrivacyBadge from "../PostPrivacyBadge";
+
+const PostHead = ({ currentUser, post, handlePostDelete, setEditing }) => {
   const navigate = useNavigate();
   const [isMenuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -49,13 +51,21 @@ const PostHead = ({ currentUser, post, handlePostDelete }) => {
             {post.creatorId?.name ||
               (isOwnPost ? currentUser?.name : "Unknown user")}
           </p>
-          <Link
-            to={`/post/${post._id}`}
-            onClick={(event) => event.stopPropagation()}
-            className="mt-0.5 inline-block text-xs text-gray-400 transition-colors hover:text-blue-600"
-          >
-            {timeAgo(post.createdAt)}
-          </Link>
+          <div className="mt-0.5 flex items-center gap-2">
+            <Link
+              to={`/post/${post._id}`}
+              onClick={(event) => event.stopPropagation()}
+              className="inline-block text-xs text-gray-400 transition-colors hover:text-blue-600"
+            >
+              {timeAgo(post.createdAt)}
+            </Link>
+            <span className="text-gray-300" aria-hidden="true">
+              ·
+            </span>
+            <span onClick={(event) => event.stopPropagation()}>
+              <PostPrivacyBadge visibility={post.visibility} showLabel />
+            </span>
+          </div>
         </div>
       </div>
 
@@ -64,6 +74,7 @@ const PostHead = ({ currentUser, post, handlePostDelete }) => {
         setMenuOpen={setMenuOpen}
         isMenuOpen={isMenuOpen}
         handleDelete={handlePostDelete}
+        setEditing={setEditing}
         id={post._id}
         deleteLabel="Delete post"
       />

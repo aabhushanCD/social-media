@@ -60,6 +60,7 @@ const friendModule = createFriendModule({ userService, verifyToken });
 const postModule = createPostModule({
   mediaService,
   eventBus,
+  friendService: friendModule.service,
   verifyToken,
 });
 const notificationModule = createNotificationModule({

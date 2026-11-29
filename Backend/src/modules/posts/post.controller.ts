@@ -14,6 +14,7 @@ export const createPostController = ({ postService, commentService }) => {
       const post = await postService.createPost({
         userId: getUserId(req),
         content: req.body.content,
+        visibility: req.body.visibility,
         files: req.files ?? [],
       });
 
@@ -38,7 +39,10 @@ export const createPostController = ({ postService, commentService }) => {
     },
 
     async getSearchedPost(req, res) {
-      const result = await postService.getSearchedPost(req.body.searchPost);
+      const result = await postService.getSearchedPost(
+        req.body.searchPost,
+        getUserId(req),
+      );
 
       return res.status(200).json({
         success: true,
@@ -66,6 +70,7 @@ export const createPostController = ({ postService, commentService }) => {
         postId,
         userId: getUserId(req),
         newContent: req.body.newContent,
+        visibility: req.body.visibility,
       });
 
       return res.status(200).json({
@@ -76,7 +81,10 @@ export const createPostController = ({ postService, commentService }) => {
     },
 
     async getSinglePost(req, res) {
-      const post = await postService.getSinglePost(req.params.postId);
+      const post = await postService.getSinglePost(
+        req.params.postId,
+        getUserId(req),
+      );
       return res.status(200).json({ post });
     },
 
@@ -99,9 +107,11 @@ export const createPostController = ({ postService, commentService }) => {
     },
 
     async getPostLikes(req, res) {
-      const result = await postService.getLikes(req.params.postId, {
-        limit: req.query.limit,
-      });
+      const result = await postService.getLikes(
+        req.params.postId,
+        getUserId(req),
+        { limit: req.query.limit },
+      );
 
       return res.status(200).json({
         success: true,
@@ -125,7 +135,10 @@ export const createPostController = ({ postService, commentService }) => {
     },
 
     async getAllComments(req, res) {
-      const comments = await commentService.list(req.params.postId);
+      const comments = await commentService.list(
+        req.params.postId,
+        getUserId(req),
+      );
 
       return res.status(200).json({
         success: true,

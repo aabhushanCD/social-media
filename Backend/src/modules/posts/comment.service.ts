@@ -11,7 +11,13 @@ export const createCommentService = ({
   postRepository,
   mediaService,
   eventBus,
+  postService,
 }) => {
+  const assertVisiblePost = async (postId, userId) => {
+    const post = await postRepository.findById(postId);
+    return postService.assertCanViewPost(post, userId);
+  };
+
   return {
     async create({ postId, userId, text, file }: CommentServiceInput) {
       assertObjectId(postId, "post id");
@@ -20,11 +26,7 @@ export const createCommentService = ({
         throw new ValidationError("Comment text or image is required");
       }
 
-      const post = await postRepository.findById(postId);
-
-      if (!post) {
-        throw new NotFoundError("Post not found");
-      }
+      const post = await assertVisiblePost(postId, userId);
 
       let imageUrl = null;
 
@@ -57,13 +59,9 @@ export const createCommentService = ({
       return savedComment ?? comment;
     },
 
-    async list(postId) {
+    async list(postId, userId) {
       assertObjectId(postId, "post id");
-      const post = await postRepository.findById(postId);
-
-      if (!post) {
-        throw new NotFoundError("Post does not exist");
-      }
+      await assertVisiblePost(postId, userId);
 
       return commentRepository.listByPost(postId);
     },
@@ -72,11 +70,7 @@ export const createCommentService = ({
       assertObjectId(postId, "post id");
       assertObjectId(commentId, "comment id");
 
-      const post = await postRepository.findById(postId);
-
-      if (!post) {
-        throw new NotFoundError("Post not found");
-      }
+      const post = await assertVisiblePost(postId, userId);
 
       const comment = await commentRepository.findById(commentId);
 
@@ -110,6 +104,8 @@ export const createCommentService = ({
         throw new NotFoundError("Comment does not exist");
       }
 
+      await assertVisiblePost(comment.postId, userId);
+
       if (String(comment.creatorId) !== String(userId)) {
         throw new ForbiddenError("Unauthorized");
       }
@@ -124,6 +120,8 @@ export const createCommentService = ({
       if (!comment) {
         throw new NotFoundError("Comment does not exist");
       }
+
+      await assertVisiblePost(comment.postId, userId);
 
       const liked = comment.likes.some((id) => String(id) === String(userId));
       const updated = await commentRepository.setLike(

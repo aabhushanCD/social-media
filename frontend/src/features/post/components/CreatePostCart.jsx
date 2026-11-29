@@ -7,8 +7,10 @@ import { Label } from "@/components/ui/label";
 // import { useAuth } from "@/store/AuthStore.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/authContext";
+import { DEFAULT_POST_VISIBILITY } from "../post.privacy";
 import { createPost } from "../postService";
 import { toast } from "sonner";
+import PostPrivacySelect from "./PostPrivacySelect";
 
 const CreatePost = ({
   loading,
@@ -52,7 +54,8 @@ const CreatePost = ({
     try {
       setLoading(true);
       const formData = new FormData();
-      formData.append("content", form.content);
+      formData.append("content", form.content ?? "");
+      formData.append("visibility", form.visibility ?? DEFAULT_POST_VISIBILITY);
 
       form.files.forEach((file) => {
         formData.append("media", file);
@@ -66,7 +69,11 @@ const CreatePost = ({
         }));
         toast.success("Post Successfully", res.message);
         setCreate(false);
-        setForm({ content: "", files: [] });
+        setForm({
+          content: "",
+          files: [],
+          visibility: DEFAULT_POST_VISIBILITY,
+        });
       }
     } catch (error) {
       toast.error(error.response?.message || error.message);
@@ -157,10 +164,19 @@ const CreatePost = ({
         </div>
 
         {/* ACTION BAR */}
-        <div className="border-t mt-4 px-6 py-4 flex items-center justify-between">
-          <span className="text-sm text-gray-600 font-medium">
-            Add to your post
-          </span>
+        <div className="border-t mt-4 px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-gray-600 font-medium">
+              Add to your post
+            </span>
+            <PostPrivacySelect
+              value={form.visibility ?? DEFAULT_POST_VISIBILITY}
+              onChange={(visibility) =>
+                setForm((previous) => ({ ...previous, visibility }))
+              }
+              disabled={loading}
+            />
+          </div>
 
           <input
             name="media"

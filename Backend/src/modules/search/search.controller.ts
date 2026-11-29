@@ -23,7 +23,10 @@ export const createSearchController = ({ searchService }) => {
     },
 
     async searchPosts(req, res) {
-      const result = await searchService.searchPosts(req.body.searchPost);
+      const result = await searchService.searchPosts(
+        req.body.searchPost,
+        getUserId(req),
+      );
       return res.status(200).json({ success: true, ...result });
     },
   };

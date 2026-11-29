@@ -6,12 +6,19 @@ import { toast } from "sonner";
 import CommentSection from "../../comment/CommentSection";
 import { getAllComments } from "@/features/comment/comment.service";
 import { useAuth } from "@/features/auth/authContext";
+import EditPostDialog from "./EditPostDialog";
 import PostHead from "./Post/PostHead";
 import PostContent from "./Post/PostContent";
 import PostLikeCommentCount from "./Post/PostLikeCommentCount";
 import PostAction from "./Post/PostAction";
 
-const Post = ({ post, handlePostDelete, inlineComments = false }) => {
+const Post = ({
+  post,
+  handlePostDelete,
+  inlineComments = false,
+  mediaLayout = "grid",
+  onPostUpdated,
+}) => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const [likes, setLikes] = useState(post.likes ?? []);
@@ -19,6 +26,12 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
   const [commentCount, setCommentCount] = useState(post.comments?.length ?? 0);
   const [showCommentBox, setShowCommentBox] = useState(false);
   const [commentsLoading, setCommentsLoading] = useState(inlineComments);
+  const [editing, setEditing] = useState(false);
+  const [displayPost, setDisplayPost] = useState(post);
+
+  useEffect(() => {
+    setDisplayPost(post);
+  }, [post]);
 
   const loadComments = useCallback(async () => {
     setCommentsLoading(true);
@@ -64,7 +77,7 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
     setCommentCount((previous) => Math.max(0, previous + delta));
   };
 
-  const creatorId = post.creatorId?._id ?? post.creatorId;
+  const creatorId = displayPost.creatorId?._id ?? displayPost.creatorId;
   const canModerate = String(creatorId) === String(currentUser?.userId);
 
   return (
@@ -72,19 +85,23 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
       <article className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <PostHead
           currentUser={currentUser}
-          post={post}
+          post={displayPost}
           handlePostDelete={handlePostDelete}
+          setEditing={canModerate ? () => setEditing(true) : undefined}
         />
 
         <PostContent
-          post={post}
+          post={displayPost}
+          mediaLayout={mediaLayout}
           onOpenPost={
-            inlineComments ? undefined : () => navigate(`/post/${post._id}`)
+            inlineComments
+              ? undefined
+              : () => navigate(`/post/${displayPost._id}`)
           }
         />
 
         <PostLikeCommentCount
-          postId={post._id}
+          postId={displayPost._id}
           currentUser={currentUser}
           likes={likes}
           commentCount={commentCount}
@@ -94,9 +111,21 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
           likes={likes}
           currentUser={currentUser}
           setLikes={setLikes}
-          post={post}
+          post={displayPost}
           handleFetchComments={handleFetchComments}
         />
+
+        {canModerate && (
+          <EditPostDialog
+            post={displayPost}
+            open={editing}
+            onOpenChange={setEditing}
+            onUpdated={(updatedPost) => {
+              setDisplayPost(updatedPost);
+              onPostUpdated?.(updatedPost);
+            }}
+          />
+        )}
 
         {inlineComments && (
           <section className="border-t border-gray-100">
@@ -108,7 +137,7 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
             </div>
 
             <CommentSection
-              postId={post._id}
+              postId={displayPost._id}
               comments={comments}
               setComments={setComments}
               updatePostCommentCount={handleCommentCountChange}
@@ -150,7 +179,7 @@ const Post = ({ post, handlePostDelete, inlineComments = false }) => {
 
             <div className="flex-1 overflow-y-auto">
               <CommentSection
-                postId={post._id}
+                postId={displayPost._id}
                 comments={comments}
                 setComments={setComments}
                 updatePostCommentCount={handleCommentCountChange}

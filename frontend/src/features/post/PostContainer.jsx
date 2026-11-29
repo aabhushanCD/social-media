@@ -5,6 +5,19 @@ import Post from "@/features/post/components/Post";
 import { deletePost } from "./postService";
 
 const PostContainer = ({ postsData, setPostData }) => {
+  const handlePostUpdated = (updatedPost) => {
+    if (!updatedPost?._id) {
+      return;
+    }
+
+    setPostData((previous) => ({
+      ...previous,
+      posts: previous.posts.map((post) =>
+        post._id === updatedPost._id ? updatedPost : post,
+      ),
+    }));
+  };
+
   const handlePostDelete = async (postId) => {
     try {
       const response = await deletePost(postId);
@@ -30,6 +43,7 @@ const PostContainer = ({ postsData, setPostData }) => {
               key={post._id}
               post={post}
               handlePostDelete={handlePostDelete}
+              onPostUpdated={handlePostUpdated}
             />
           ))}
         </div>
