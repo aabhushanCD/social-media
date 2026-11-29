@@ -16,7 +16,7 @@ const copy = {
   },
 };
 
-const NoDataFriends = ({ activeTab, fetchUser }) => {
+const NoDataFriends = ({ activeTab, onFindFriends }) => {
   const content = copy[activeTab] || copy.add;
 
   return (
@@ -39,7 +39,7 @@ const NoDataFriends = ({ activeTab, fetchUser }) => {
       {activeTab === "all" && (
         <button
           type="button"
-          onClick={fetchUser}
+          onClick={onFindFriends}
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
         >
           <UserPlus size={16} />
