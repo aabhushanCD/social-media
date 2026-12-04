@@ -54,6 +54,7 @@ File: `Backend/src/modules/users/user.model.ts`
 | `email` | String | required, unique, lowercase, trim | Normalized on write; unique index remains case-sensitive at the index level |
 | `phoneNumber` | Number | optional | Editable via `PUT /api/profile/updateProfile` (7–15 digits) |
 | `imageUrl` | String | optional | Cloudinary secure URL |
+| `imagePublicId` | String | optional | Set for new avatar uploads; used to destroy the previous Cloudinary asset on replacement |
 | `address` | String | optional | Editable via `PUT /api/profile/updateProfile`, max 200 |
 | `bio` | String | default `"This is your bio"`, max 50, trim | Editable/clearable via `PUT /api/profile/updateProfile` |
 | `highlight` | Array of subdocuments | optional | See below |
@@ -96,7 +97,7 @@ File: `Backend/src/modules/posts/post.model.ts`
 | `content` | String | optional | No max length; text index |
 | `visibility` | String | enum `public`, `friends`, `onlyMe`, default `public` | New posts default public; legacy posts are backfilled |
 | `media` | Array of subdocuments | default `[]` | |
-| `media[].type` | String | enum `image`, `video`, `audio`, required | Upload pipeline may emit `raw` → validation error |
+| `media[].type` | String | enum `image`, `video`, `audio`, required | Upload pipeline accepts only `image`/`video`; `audio` is retained for legacy compatibility |
 | `media[].url` | String | required | Cloudinary secure URL |
 | `media[].publicId` | String | required | Used for deletion |
 | `media[].thumbnail` | String | optional | Derived as `secure_url + ".jpg"` for videos |
@@ -118,7 +119,9 @@ File: `Backend/src/modules/posts/comment.model.ts`
 | `creatorId` | ObjectId ref `User` | required | |
 | `postId` | ObjectId ref `Post` | required | No index |
 | `text` | String | trim | Empty allowed at schema level; service requires text or image |
-| `imageUrl` | String | optional | Cloudinary URL; no publicId stored → cannot delete asset |
+| `imageUrl` | String | optional | Cloudinary URL for new image comments |
+| `imagePublicId` | String | optional | Set for new uploads; used to delete the Cloudinary asset when the comment is removed |
+| `imageType` | String | enum `image`, `video`, `audio` | `image` for all new uploads; other values only from legacy/imported data |
 | `likes` | Array of ObjectId ref `User` | | Unbounded |
 | `replies` | Array of `{user, content, createdAt}` | optional | **Unused**: no endpoints/UI |
 | `createdAt`, `updatedAt` | Date | timestamps | List sorted newest first |
@@ -151,7 +154,9 @@ File: `Backend/src/modules/messages/message.model.ts`
 | `senderId` | ObjectId ref `User` | required | No index |
 | `receiverId` | ObjectId ref `User` | required | No index |
 | `text` | String | trim | Optional |
-| `media` | String | optional | Stores only the URL (no publicId/type) → orphan cleanup impossible |
+| `media` | String | optional | Cloudinary URL for new media messages |
+| `mediaPublicId` | String | optional | Set for new uploads; delete-for-everyone destroys the asset |
+| `mediaType` | String | enum `image`, `video`, `audio` | `image`/`video` for new uploads; `audio` retained for legacy compatibility |
 | `deletedFor` | Array of ObjectId ref `User` | default `[]` | Per-user hidden list; filtered out of that user's conversation reads |
 | `deletedForEveryone` | Boolean | default `false` | Excludes the message from all conversation reads |
 | `deletedAt` | Date | default `null` | Set on delete-for-everyone |
@@ -306,16 +311,17 @@ Order:
 
 Gaps:
 
-- Comment images remain in Cloudinary.
+- Legacy comment images without `imagePublicId` remain in Cloudinary; new uploads are deleted when the comment is removed.
 - Highlights referencing the post remain as dangling refs.
 - No transaction across Mongo + Cloudinary.
 
 ### Delete comment
 
 1. Verify post/comment relationship and authorization.
-2. Delete comment document.
-3. Pull id from `Post.comments`.
-4. **No** notification cleanup and **no** image deletion.
+2. Delete the Cloudinary asset when `imagePublicId` is present.
+3. Delete comment document.
+4. Pull id from `Post.comments`.
+5. **No** notification cleanup; legacy images without `imagePublicId` remain.
 
 ### Delete user
 
@@ -323,7 +329,7 @@ No endpoint. If implemented later, it must clean posts, comments, friendships, m
 
 ### Update profile avatar
 
-Old `imageUrl` is replaced in the document but the previous Cloudinary asset is never destroyed.
+New uploads store `imagePublicId`. After `updateProfile` succeeds, the previous Cloudinary asset is destroyed; if the update fails, the newly uploaded asset is deleted. Legacy avatars without `imagePublicId` cannot be cleaned up automatically.
 
 ### Password reset
 
