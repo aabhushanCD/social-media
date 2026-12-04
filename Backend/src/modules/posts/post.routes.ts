@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { asyncHandler } from "../../shared/http/async-handler.js";
-import upload from "../../middleware/multer.js";
+import {
+  uploadCommentImage,
+  uploadPostMedia,
+} from "../../middleware/multer.js";
 
 export const createPostRouter = ({ postController, verifyToken }) => {
   const router = Router();
@@ -8,7 +11,7 @@ export const createPostRouter = ({ postController, verifyToken }) => {
   router.post(
     "/createPost",
     verifyToken,
-    upload.array("media", 10),
+    uploadPostMedia,
     asyncHandler(postController.createPost),
   );
   router.get(
@@ -56,7 +59,7 @@ export const createPostRouter = ({ postController, verifyToken }) => {
   router.post(
     "/sendComment/:postId",
     verifyToken,
-    upload.single("file"),
+    uploadCommentImage,
     asyncHandler(postController.sendComment),
   );
   router.get(

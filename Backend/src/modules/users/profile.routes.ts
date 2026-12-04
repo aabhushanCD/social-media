@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../shared/http/async-handler.js";
-import upload from "../../middleware/multer.js";
+import { uploadProfileImage } from "../../middleware/multer.js";
 
 export const createProfileRouter = ({ profileController, verifyToken }) => {
   const router = Router();
@@ -13,7 +13,7 @@ export const createProfileRouter = ({ profileController, verifyToken }) => {
   router.put(
     "/updateProfile",
     verifyToken,
-    upload.single("profile"),
+    uploadProfileImage,
     asyncHandler(profileController.updateProfile),
   );
 

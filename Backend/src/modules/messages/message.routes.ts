@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../shared/http/async-handler.js";
-import upload from "../../middleware/multer.js";
+import { uploadMessageMedia } from "../../middleware/multer.js";
 
 export const createMessageRouter = ({ messageController, verifyToken }) => {
   const router = Router();
@@ -18,7 +18,7 @@ export const createMessageRouter = ({ messageController, verifyToken }) => {
   router.post(
     "/sent/to/:receiverId",
     verifyToken,
-    upload.single("media"),
+    uploadMessageMedia,
     asyncHandler(messageController.sendMessage),
   );
   router.delete(

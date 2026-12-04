@@ -19,6 +19,13 @@ const commentSchema = new mongoose.Schema(
     imageUrl: {
       type: String,
     },
+    imagePublicId: {
+      type: String,
+    },
+    imageType: {
+      type: String,
+      enum: ["image", "video", "audio"],
+    },
     likes: [
       {
         type: mongoose.Schema.Types.ObjectId,

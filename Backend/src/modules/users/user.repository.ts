@@ -4,7 +4,7 @@ import type { SessionOptions } from "../../shared/types/mongo.js";
 const PROFILE_FIELDS =
   "name imageUrl bio preferences.privacy.profileVisibility highlight.post highlight.meidaIndex highlight.memo highlight.type";
 const AUTH_USER_FIELDS =
-  "name email phoneNumber imageUrl address preferences bio emailVerifiedAt";
+  "name email phoneNumber imageUrl imagePublicId address preferences bio emailVerifiedAt";
 
 export const createUserRepository = ({ UserModel }) => {
   const applySession = (query: any, session?: ClientSession) => {
@@ -32,6 +32,10 @@ export const createUserRepository = ({ UserModel }) => {
 
     async findAuthVersion(userId) {
       return UserModel.findById(userId).select("_id tokenVersion").lean();
+    },
+
+    async findAvatarById(userId) {
+      return UserModel.findById(userId).select("imageUrl imagePublicId").lean();
     },
 
     async findProfileById(userId) {

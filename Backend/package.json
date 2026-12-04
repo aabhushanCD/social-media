@@ -7,7 +7,7 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "test": "node --import tsx --test tests/auth.email.test.ts tests/call.registry.test.ts tests/call.validation.test.ts tests/call.service.test.ts tests/comment.service.test.ts tests/highlight.service.test.ts tests/message.service.test.ts tests/notification.service.test.ts tests/post.policy.test.ts tests/post.service.test.ts tests/post.likes.test.ts tests/profile.service.test.ts tests/settings.service.test.ts tests/settings.enforcement.test.ts",
+    "test": "node --import tsx --test tests/auth.email.test.ts tests/call.registry.test.ts tests/call.validation.test.ts tests/call.service.test.ts tests/comment.service.test.ts tests/highlight.service.test.ts tests/message.service.test.ts tests/notification.service.test.ts tests/post.policy.test.ts tests/post.service.test.ts tests/post.likes.test.ts tests/profile.service.test.ts tests/settings.service.test.ts tests/settings.enforcement.test.ts tests/upload.media.test.ts",
     "backfill:auth-email": "tsx scripts/backfill-auth-email.ts",
     "backfill:post-privacy": "tsx scripts/backfill-post-privacy.ts",
     "dev": "tsx watch index.ts",
