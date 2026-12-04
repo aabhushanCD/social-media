@@ -100,7 +100,7 @@ Feature-oriented React app under `src/`:
 | Auth | jsonwebtoken + bcrypt | ^9.0.2 / ^6.0.0 |
 | Cookies | cookie-parser | ^1.4.7 |
 | Uploads | multer + Cloudinary | ^2.0.2 / ^2.7.0 |
-| Email | nodemailer | ^7.0.10 |
+| Email | nodemailer | ^10.6.3 |
 | CORS | cors | ^2.8.5 |
 
 ### Frontend
@@ -110,11 +110,11 @@ Feature-oriented React app under `src/`:
 | UI | React + React DOM | ^19.1.1 |
 | Build | Vite | ^7.1.6 |
 | Routing | react-router-dom | ^7.9.1 |
-| Styling | Tailwind CSS 4 + tw-animate-css | ^4.1.13 |
+| Styling | Tailwind CSS 4 + tw-animate-css | ^4.3.5 |
 | UI kit | shadcn-style components + Radix | radix-ui ^1.4.3 |
 | Icons | lucide-react | ^0.544.0 |
 | HTTP | axios | ^1.12.2 |
-| Realtime | socket.io-client | ^4.8.1 |
+| Realtime | socket.io-client | ^4.8.4 |
 | Toasts | sonner | ^2.0.7 |
 | Data fetching | @tanstack/react-query (installed, unused) | ^5.90.21 |
 | Analytics | @vercel/speed-insights | ^2.0.0 |
@@ -128,7 +128,10 @@ Prerequisites: Node.js 22+, MongoDB (Atlas or local), Cloudinary account for med
 cd Backend
 npm install
 npm run dev            # tsx watch index.ts
+npm run format:check   # Prettier
+npm run lint           # oxlint
 npm run typecheck      # tsc --noEmit
+npm test               # 79 unit tests
 npm run build          # tsc -> dist/
 npm start              # node dist/index.js
 
@@ -136,9 +139,13 @@ npm start              # node dist/index.js
 cd frontend
 npm install
 npm run dev            # vite --host
+npm run format:check   # Prettier
 npm run lint           # eslint .
+npm test               # 21 helper tests
 npm run build          # vite build
 ```
+
+CI runs the same commands; see `docs/CI-CD.md`.
 
 The frontend chooses its API base URL in `frontend/src/utils/constants.js`: `localhost` uses `http://localhost:8000`, any other hostname uses the hard-coded Render URL. This file must be reviewed before any deployment change.
 

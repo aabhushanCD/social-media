@@ -6,7 +6,10 @@
 
 ```txt
 social-media/
-├── .github/workflows/cicd.yml       # Backend test/typecheck/build + frontend lint/build
+├── .github/
+│   ├── workflows/ci.yml             # Backend/frontend checks + actionlint
+│   ├── workflows/security.yml       # CodeQL, Gitleaks, dependency review, audit
+│   └── dependabot.yml
 ├── Backend/
 │   ├── index.ts                     # Express composition root + server start
 │   ├── socketIo.ts                  # HTTP server, Socket.IO, cookie JWT auth
@@ -235,7 +238,7 @@ Add route(s) to `src/routes/AppRoutes.jsx`, reuse `useAuth`/`useNotify`, and add
 | Messages | `Backend/src/modules/messages/*`, `Backend/socketIo.ts`, `frontend/src/features/message/*` |
 | Profiles | `Backend/src/modules/users/*`, `frontend/src/features/profile/*` |
 | Realtime/calls | `Backend/src/modules/calls/*`, `Backend/socketIo.ts`, `frontend/src/features/call/*`, `docs/calling/*` |
-| Build/deploy | `Backend/package.json`, `Backend/tsconfig.json`, `frontend/package.json`, `frontend/vercel.json`, `.github/workflows/cicd.yml` |
+| Build/deploy | `Backend/package.json`, `Backend/tsconfig.json`, `frontend/package.json`, `frontend/vercel.json`, `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `docs/CI-CD.md` |
 
 ## 7. Dead, Duplicate, and Risky Code
 
@@ -259,30 +262,38 @@ Do not extend these without first deciding whether to remove them:
 # Backend
 cd Backend
 npm run dev
+npm run format:check
+npm run lint
 npm run typecheck
+npm test
 npm run build
 npm start
 
 # Frontend
 cd frontend
 npm run dev
+npm run format:check
 npm run lint
+npm test
 npm run build
 npm run preview
 
-# Repository health (once CI is fixed)
-# No test command exists yet.
+# Repository health
+npm audit --audit-level=high   # run in each app
 ```
+
+CI runs all of the above in `.github/workflows/ci.yml`; security scans are in
+`.github/workflows/security.yml`. See `docs/CI-CD.md` for triggers and troubleshooting.
 
 ## 9. Coding Traps
 
 1. **Do not rename API paths casually.** The frontend hard-codes them, including misspellings and trailing slashes.
 2. **`creatorId` shape varies.** It is populated in feed/single-post responses but a raw ObjectId in `createPost` and `myPost`. Frontend code must tolerate both.
 3. **TypeScript imports need `.js`.** Omitting it passes some tooling but breaks NodeNext output.
-4. **Socket room identity is untrusted.** Do not build new features that assume the socket is authenticated.
+4. **Do not trust client socket identity.** Socket.IO derives identity from the verified `accessToken` cookie; never add client-supplied user IDs.
 5. **Transactions need a replica set.** Do not assume `withTransaction` works on a standalone local MongoDB.
 6. **The event bus is not durable.** A crash loses pending notification side effects.
 7. **Comments exist in two places.** Keep `Post.comments` and `Comment.postId` consistent or migrate to one source.
 8. **No shared types.** Update both sides and `docs/API.md` for contract changes.
-9. **Uploads are not validated.** Any new upload route must add its own validation until the shared fix lands.
+9. **Upload validation is route-specific.** New upload routes must use the shared multer policy; do not add an unvalidated path.
 10. **Auth errors have two shapes.** Handle both `{message}` and `{success:false,message,code}`.

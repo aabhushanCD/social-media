@@ -259,8 +259,8 @@ The client caches the response for the session and falls back to Google STUN if 
 
 - Backend `npm run typecheck` and `npm run build`.
 - Frontend `npm run lint` (0 errors) and `npm run build`.
-- `Backend npm test`: 38 passing tests for registry, validation, lifecycle, busy, signal direction, call history, message deletion, post likes, settings, and preference enforcement.
-- `frontend npm test`: 19 passing tests for audio-output classification, speaker/earpiece selection, message timeline/call-label helpers, and latest-message previews.
+- `Backend npm test`: 79 passing tests covering the unit suite (auth email, calls, messaging, notifications, posts, profiles, settings, uploads).
+- `frontend npm test`: 21 passing tests for audio-output classification, speaker/earpiece selection, message timeline/call-label helpers, and post privacy.
 - Mocked call-service lifecycle check: ringing → incoming → accepted → connected → ended; busy rejection.
 
 **Not yet verified:**

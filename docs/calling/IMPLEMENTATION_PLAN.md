@@ -224,7 +224,7 @@
 - **Solution:**
   - **Done:** Backend `node:test` suite covers registry, validation, lifecycle, busy, and signal direction (11 tests); CI runs backend tests and frontend lint/build.
   - **Remaining:** Socket handshake/signaling integration tests, timeout tests with fake timers, frontend component/state-machine tests, and Playwright two-context WebRTC tests.
-- **Affected files:** `Backend/tests/*`, `Backend/package.json`, `.github/workflows/cicd.yml`.
+- **Affected files:** `Backend/tests/*`, `Backend/package.json`, `.github/workflows/ci.yml`.
 - **Dependencies:** C-01..C-11.
 - **Testing:** `cd Backend && npm test`; add frontend/e2e suites.
 - **Acceptance:** CI covers critical signaling/media paths; failing tests block merge.

@@ -6,6 +6,9 @@
   "author": "",
   "type": "module",
   "main": "dist/index.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "test": "node --import tsx --test tests/auth.email.test.ts tests/call.registry.test.ts tests/call.validation.test.ts tests/call.service.test.ts tests/comment.service.test.ts tests/highlight.service.test.ts tests/message.service.test.ts tests/notification.service.test.ts tests/post.policy.test.ts tests/post.service.test.ts tests/post.likes.test.ts tests/profile.service.test.ts tests/settings.service.test.ts tests/settings.enforcement.test.ts tests/upload.media.test.ts",
     "backfill:auth-email": "tsx scripts/backfill-auth-email.ts",
@@ -31,7 +34,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.18.1",
     "multer": "^2.0.2",
-    "nodemailer": "^7.0.10",
+    "nodemailer": "^10.6.3",
     "path": "^0.12.7",
     "socket.io": "^4.8.1",
     "typescript": "^7.0.2"

@@ -1,0 +1,18 @@
+# Normalize text files to LF in the repository and in working trees so
+# Prettier's `endOfLine: "lf"` check behaves the same on Windows and Linux.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.mp4 binary
+*.webm binary
+*.mov binary
+*.mp3 binary
+*.wav binary
+*.pdf binary

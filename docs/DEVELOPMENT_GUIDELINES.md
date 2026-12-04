@@ -14,7 +14,8 @@ npm run format:check # Prettier
 npm run lint         # oxlint
 npm run typecheck    # must pass
 npm run build        # tsc -p tsconfig.json
-npm test             # backend call tests
+npm test             # 79 unit tests
+npm audit --audit-level=high
 npm start            # node dist/index.js
 
 # Frontend
@@ -23,11 +24,13 @@ npm install
 npm run dev          # vite --host
 npm run format:check # Prettier
 npm run lint         # ESLint
+npm test             # 21 helper tests
 npm run build        # vite build
 npm run preview
+npm audit --audit-level=high
 ```
 
-Backend `npm test` runs the call/settings tests. The frontend uses Node's test runner (`npm test`) for DOM-free helper tests; component tests are still absent. When adding tests, add the corresponding script and CI job.
+Backend `npm test` runs the unit suite. The frontend uses Node's test runner for DOM-free helper tests; component tests are still absent. When adding tests, add the corresponding script and CI step. Prettier uses `endOfLine: "lf"` and `.gitattributes` enforces LF; on Windows, re-checkout CRLF files instead of reformatting unrelated code.
 
 ## 2. Language and Tooling Rules
 
@@ -188,7 +191,7 @@ src/features/<feature>/
 
 ### Current state
 
-- Backend unit tests exist for auth email flows, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, and preference enforcement (`npm test`, 69 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`npm test`, 21 passing). There are no component/browser tests. The backend suite uses Node's test runner via `tsx`.
+- Backend unit tests exist for auth email flows, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, uploads, and preference enforcement (`npm test`, 79 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`npm test`, 21 passing). There are no component/browser tests. The backend suite uses Node's test runner via `tsx`. CI runs both suites plus formatting, linting, typechecking, builds, and actionlint; `security.yml` runs CodeQL, Gitleaks, dependency review, and high-severity audits.
 
 ### Minimum bar for new work
 
@@ -221,6 +224,8 @@ Test rules:
 - Do not add `Access-Control-Allow-Origin: *` with credentials.
 - Treat dependency additions as a security decision; check maintenance and necessity.
 - Report suspected vulnerabilities in the PR description rather than silently working around them.
+- Pin third-party GitHub Actions to full commit SHAs, declare least-privilege workflow permissions, and never use `pull_request_target`.
+- Do not bypass, skip, or `continue-on-error` required CI/security checks.
 
 ## 7. Git and Commit Conventions
 
@@ -236,8 +241,9 @@ The existing history is informal. For new work:
 ## 8. Pull Request Checklist
 
 - [ ] Scope matches the task; no unrelated refactors.
-- [ ] Backend `npm run typecheck` passes.
-- [ ] Frontend `npm run lint` passes (or the pre-existing error is documented and not worsened).
+- [ ] Backend `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` pass.
+- [ ] Frontend `npm run format:check`, `npm run lint`, `npm test`, and `npm run build` pass (or pre-existing warnings are documented and not worsened).
+- [ ] `npm audit --audit-level=high` passes in both apps when dependencies changed.
 - [ ] New/changed behavior has tests, or the PR explains why not.
 - [ ] Authorization checked server-side.
 - [ ] Validation covers malformed and missing input.
@@ -245,6 +251,7 @@ The existing history is informal. For new work:
 - [ ] API changes reflected in `docs/API.md`.
 - [ ] Schema/index changes reflected in `docs/DATABASE.md`.
 - [ ] Feature status changes reflected in `docs/FEATURES.md`.
+- [ ] Workflow changes validated with actionlint and documented in `docs/CI-CD.md`.
 - [ ] No secrets, uploads, or build output added.
 - [ ] Manual verification steps listed with results.
 - [ ] Known limitations and follow-ups listed.
