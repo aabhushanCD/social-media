@@ -1,5 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { AppError, ValidationError } from "../errors/app-error.js";
+import { removeTempFiles } from "../media/temp-file.js";
+
+type RequestWithTempPaths = Request & { tempUploadPaths?: string[] };
 
 export const notFoundHandler = (
   req: Request,
@@ -14,12 +17,17 @@ export const notFoundHandler = (
   );
 };
 
-export const errorHandler = (
+export const errorHandler = async (
   error: unknown,
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
+  const request = req as RequestWithTempPaths;
+  const tempPaths = request.tempUploadPaths ?? [];
+  request.tempUploadPaths = [];
+  await removeTempFiles(tempPaths);
+
   if (res.headersSent) {
     return next(error);
   }
@@ -30,6 +38,8 @@ export const errorHandler = (
     normalizedError = new ValidationError(
       `Invalid value for ${(error as Error & { path?: string }).path}`,
     );
+  } else if (error instanceof Error && error.name === "MulterError") {
+    normalizedError = new ValidationError(error.message || "Invalid upload");
   } else if (
     typeof error === "object" &&
     error !== null &&
