@@ -10,7 +10,7 @@ export const createCallController = ({ callService }) => {
   };
 
   return {
-    async getIceServers(req, res) {
+    async getIceServers(_req, res) {
       return res.status(200).json({
         success: true,
         iceServers: callService.getIceServers(),

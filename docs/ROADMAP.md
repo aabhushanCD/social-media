@@ -42,11 +42,11 @@ flowchart TD
 
 - **Priority:** P0
 - **Complexity:** S
-- **Status:** Done (workflow fixed; backend call tests added). The TypeScript migration still needs a separate commit.
+- **Status:** Done. CI runs format/lint/typecheck/test/build for both apps plus actionlint; `security.yml` adds CodeQL, Gitleaks, PR dependency review, and high-severity audits; Dependabot covers npm and Actions. The TypeScript migration is committed.
 - **Description:** Replace the broken single-job workflow with per-app jobs; add a root `README`/docs verification section; ensure typecheck/lint/build/test commands run in the correct directories.
 - **Reason:** The old workflow ran `npm ci` at the repository root, which has no `package.json`, so CI could never pass.
-- **Expected outcome:** A pull request runs backend install → typecheck → build → test and frontend install → lint → build. The TS migration is committed.
-- **Affected files/modules:** `.github/workflows/cicd.yml`, optionally a minimal root `package.json` with scripts, `Backend/package.json`, `frontend/package.json`, `docs/DEVELOPMENT_GUIDELINES.md`, `README.md` (verification section).
+- **Expected outcome:** A pull request runs backend install → format → lint → typecheck → test → build and frontend install → format → lint → test → build, with security scans and a stable aggregate check.
+- **Affected files/modules:** `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `.github/dependabot.yml`, `Backend/package.json`, `frontend/package.json`, `docs/CI-CD.md`, `docs/DEVELOPMENT_GUIDELINES.md`, `README.md`.
 - **Dependencies:** None.
 - **Acceptance criteria:**
   1. CI has separate backend/frontend jobs with explicit `working-directory`.
@@ -382,10 +382,10 @@ flowchart TD
 - **Priority:** P1
 - **Complexity:** L
 - **Description:** Install and configure backend (Vitest/Supertest) and frontend (Vitest/RTL) test runners, add fixtures/factories, a test database strategy, and CI test jobs. Start with auth, posts, friends, notifications, and socket auth.
-- **Status:** Partial - 38 backend unit tests (calls, messaging, post likes, settings, preference enforcement) and 19 frontend helper tests exist; frontend component/socket/E2E coverage remains.
+- **Status:** Partial - 79 backend unit tests (auth email, calls, messaging, notifications, post privacy/likes, profiles, highlights, settings, uploads) and 21 frontend helper tests exist; backend HTTP/socket integration and frontend component/E2E coverage remain.
 - **Reason:** Coverage is partial; most changes are still unverified.
 - **Expected outcome:** A repeatable test suite runs locally and in CI.
-- **Affected files:** `Backend/package.json`, `frontend/package.json`, test config, `.github/workflows/cicd.yml`.
+- **Affected files:** `Backend/package.json`, `frontend/package.json`, test config, `Backend/tests`, `frontend/tests`, `.github/workflows/ci.yml`.
 - **Dependencies:** P0-01.
 - **Acceptance criteria:** At least the critical flows above covered; tests isolated from production services; CI runs them; documented commands.
 - **Testing:** The suite itself plus a deliberately failing test to prove CI catches it.

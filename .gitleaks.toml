@@ -1,0 +1,11 @@
+# Extend the upstream rules instead of maintaining a divergent rule set.
+[extend]
+useDefault = true
+
+# Committed demo media is binary and is not source code. It is known debt
+# tracked by P0-07; excluding it avoids meaningless scans of image data.
+[allowlist]
+description = "Repository-specific exclusions"
+paths = [
+  '''Backend/public/uploads/.*''',
+]

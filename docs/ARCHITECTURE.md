@@ -29,7 +29,7 @@ flowchart LR
 | Backend | Render | Hard-coded production URL in `frontend/src/utils/constants.js`; README states Render |
 | Database | MongoDB Atlas | README; `MONGO_URI` |
 | Media | Cloudinary | `src/util/cloudinary.ts` |
-| CI | GitHub Actions | `.github/workflows/cicd.yml` — currently misconfigured |
+| CI | GitHub Actions | `.github/workflows/ci.yml` (checks) and `security.yml` (CodeQL, Gitleaks, dependency review, audit) |
 
 No Dockerfile, Procfile, render.yaml, or infrastructure-as-code exists. Backend build output is `dist/` (`npm run build`), and `npm start` runs `node dist/index.js`.
 
@@ -246,11 +246,11 @@ sequenceDiagram
     M->>S: req.file(s)
     S->>CL: upload(path, resource_type inferred from extension)
     CL-->>S: secure_url, public_id, resource_type
-    S->>S: unlink local temp file (on success only)
+    S->>S: unlink local temp file (success and failure)
     S->>DB: persist media metadata
 ```
 
-Limitations: no MIME/size validation, extension-only type inference, docs (`raw`) can be uploaded then rejected by the Post enum, audio is not classified as audio, local temp files leak on failure, and old profile images are never deleted.
+Limitations: upload policy is validated per route (MIME, extension, size, count); legacy media uploaded before the policy may lack `publicId`/type metadata and cannot be deleted, and live Cloudinary cleanup is verified manually.
 
 ### 4.8 Realtime Service
 

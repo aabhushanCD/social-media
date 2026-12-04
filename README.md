@@ -1,5 +1,8 @@
 # Social Media App
 
+[![CI](https://github.com/aabhushanCD/social-media/actions/workflows/ci.yml/badge.svg)](https://github.com/aabhushanCD/social-media/actions/workflows/ci.yml)
+[![Security](https://github.com/aabhushanCD/social-media/actions/workflows/security.yml/badge.svg)](https://github.com/aabhushanCD/social-media/actions/workflows/security.yml)
+
 A full-stack social networking application built with the MERN-style stack: **React + Vite** on the frontend and **Express + TypeScript + MongoDB** on the backend, with Socket.IO for realtime features and Cloudinary for media storage.
 
 > **Project status: prototype / early MVP.** The core social loop works, but the app is not production-hardened. Several features described in older versions of this README were never implemented, and some implemented features have known limitations. See [docs/FEATURES.md](docs/FEATURES.md) for the verified, as-built feature inventory.
@@ -153,8 +156,8 @@ These are **not** implemented, are incomplete, or are currently broken. Do not r
 | Dark mode | CSS tokens exist, but there is no theme toggle |
 | Refresh tokens, roles/admin | Not implemented (email verification is implemented) |
 | Rate limiting, input sanitization, CSRF protection | Auth routes have in-memory throttling; no global limiter, sanitization, or CSRF protection |
-| Automated tests | Backend unit tests (69) and frontend helper tests (21) exist; no component/browser/WebRTC tests yet |
-| CI | Configured for backend typecheck/build/test and frontend lint/build/test |
+| Automated tests | Backend unit tests (79) and frontend helper tests (21) exist; no component/browser/WebRTC tests yet |
+| CI | Backend and frontend checks plus CodeQL, Gitleaks, dependency review, and high-severity audits (`.github/workflows/ci.yml`, `security.yml`) |
 
 The full list, including per-feature implementation details and improvement notes, is in [docs/FEATURES.md](docs/FEATURES.md). Known technical debt is tracked in [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md).
 
@@ -164,7 +167,10 @@ The full list, including per-feature implementation details and improvement note
 
 ```txt
 social-media/
-├── .github/workflows/cicd.yml
+├── .github/
+│   ├── workflows/ci.yml          # Backend/frontend checks + workflow lint
+│   ├── workflows/security.yml    # CodeQL, Gitleaks, dependency review, audit
+│   └── dependabot.yml
 ├── Backend/
 │   ├── index.ts                 # Express composition root
 │   ├── socketIo.ts              # HTTP server, Socket.IO, cookie JWT auth
@@ -280,6 +286,8 @@ The frontend does not currently read environment variables. API/socket URLs are 
 | Command | Description |
 |---|---|
 | `npm run dev` | Start with `tsx watch` |
+| `npm run format:check` | Verify Prettier formatting |
+| `npm run lint` | Run oxlint |
 | `npm run typecheck` | Type-check without emitting |
 | `npm run build` | Compile TypeScript to `dist/` |
 | `npm start` | Run the compiled server |
@@ -292,7 +300,9 @@ The frontend does not currently read environment variables. API/socket URLs are 
 | Command | Description |
 |---|---|
 | `npm run dev` | Start Vite with `--host` |
+| `npm run format:check` | Verify Prettier formatting |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run frontend helper tests with the Node test runner |
 | `npm run build` | Production build |
 | `npm run preview` | Preview the production build |
 
@@ -334,6 +344,7 @@ Deployment checklist:
 | [docs/DEVELOPMENT_GUIDELINES.md](docs/DEVELOPMENT_GUIDELINES.md) | Coding, testing, git, PR rules |
 | [docs/TECHNICAL_DEBT.md](docs/TECHNICAL_DEBT.md) | Known debt and remediation |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Prioritized P0–P3 work with acceptance criteria |
+| [docs/CI-CD.md](docs/CI-CD.md) | Workflows, checks, security scanning, branch protection, deployment |
 | [docs/AI_DEVELOPMENT_WORKFLOW.md](docs/AI_DEVELOPMENT_WORKFLOW.md) | AI-assisted development workflow and prompts |
 | [docs/calling/README.md](docs/calling/README.md) | Audio/video calling architecture, protocol, and test strategy |
 | [AGENTS.md](AGENTS.md) | Short operating contract for AI agents |
@@ -342,14 +353,15 @@ If this README and the docs disagree, the docs are the verified source of truth.
 
 ---
 
-## Testing and CI
+## Testing, CI, and Security
 
-- Backend tests: `cd Backend && npm test` (43 unit tests covering auth email, calls, messaging, post likes, settings, and preference enforcement).
-- Backend checks: `cd Backend && npm run format:check && npm run lint && npm run typecheck && npm run build`.
-- Frontend checks: `cd frontend && npm run format:check && npm run lint && npm run build`.
-- CI (`.github/workflows/cicd.yml`) is configured to run the same checks for both apps.
+- Backend tests: `cd Backend && npm test` (79 unit tests covering auth email, calls, messaging, notifications, post privacy/likes, profiles, highlights, settings, and uploads).
+- Backend checks: `cd Backend && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build`.
+- Frontend checks: `cd frontend && npm run format:check && npm run lint && npm test && npm run build` (21 helper tests; ESLint currently reports 0 errors and 8 warnings).
+- CI (`.github/workflows/ci.yml`) runs those checks for both apps plus actionlint. Security (`.github/workflows/security.yml`) runs CodeQL, Gitleaks, dependency review on PRs, and `npm audit --audit-level=high` for both apps.
+- `npm ci` and Node.js 22+ are required; both lockfiles are committed.
 
-There are still no frontend component tests or browser/WebRTC end-to-end tests. The frontend does have unit tests for call audio-output and message timeline helpers. See `docs/calling/TESTING_STRATEGY.md` for the required manual/device matrix.
+There are still no frontend component tests, backend HTTP/socket integration tests, or browser/WebRTC end-to-end tests. See `docs/CI-CD.md` for the gates and `docs/calling/TESTING_STRATEGY.md` for the required manual/device matrix. Setup, triggers, troubleshooting, and manual branch-protection steps are in [`docs/CI-CD.md`](docs/CI-CD.md).
 
 ---
 
@@ -359,7 +371,7 @@ This project is a prototype and **should not be exposed publicly without the P0 
 
 - Socket.IO now authenticates the cookie JWT; call signaling is participant-scoped.
 - Calling requires a configured TURN server for reliable connectivity across restrictive networks.
-- Uploads lack MIME/size validation.
+- Uploads validate MIME type and size; legacy media cleanup and production verification remain.
 - Auth emails need real SMTP credentials before users can receive them; reset/verification/email-change responses are generic.
 - Auth routes have in-memory rate limiting; there is no global limiter, CSRF protection, or security-header configuration.
 - JWTs are revoked on password reset/change and email change via `tokenVersion`, but logout does not revoke them and there is no refresh flow.
@@ -388,9 +400,9 @@ This is a personal project, but issues and pull requests are welcome.
 
 Before contributing:
 
-1. Read [AGENTS.md](AGENTS.md) and [docs/DEVELOPMENT_GUIDELINES.md](docs/DEVELOPMENT_GUIDELINES.md).
+1. Read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/DEVELOPMENT_GUIDELINES.md](docs/DEVELOPMENT_GUIDELINES.md).
 2. Keep changes scoped; do not mix refactors with feature work.
-3. Run backend typecheck/build and frontend lint/build.
+3. Run backend and frontend format/lint/typecheck/test/build checks.
 4. Do not commit `.env`, credentials, uploaded media, `dist/`, or `node_modules`.
 5. Update the relevant documentation when behavior or contracts change.
 

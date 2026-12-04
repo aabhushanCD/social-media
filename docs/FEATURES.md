@@ -520,13 +520,14 @@
 
 ### 9.1 Automated Tests — Status 6
 
-- Backend unit tests exist for calls, settings, messaging, post likes, and preference enforcement (`npm test`, 38 passing); frontend unit tests cover call audio-output helpers and message timeline helpers (`npm test`, 19 passing). There are no frontend component or browser/WebRTC tests; CI runs backend typecheck/build/test and frontend lint/build/test.
+- Backend unit tests exist for auth email, calls, messaging, notifications, post privacy/likes, profiles, highlights, settings, uploads, and preference enforcement (`npm test`, 79 passing); frontend unit tests cover call audio-output, message timeline, and post privacy helpers (`npm test`, 21 passing). There are no frontend component or browser/WebRTC tests. CI runs backend and frontend format/lint/typecheck/test/build.
 - **Improvement:** Add Vitest + Supertest for API/service tests and React Testing Library for critical UI; start with auth, posts, friends, notifications, and socket auth.
 
-### 9.2 CI — Status 1
+### 9.2 CI — Status 2
 
-- `.github/workflows/cicd.yml` has separate backend/frontend jobs. Backend runs install/typecheck/build/test; frontend runs install/lint/build.
-- **Remaining:** Add frontend component tests and browser/WebRTC E2E jobs when those suites exist.
+- `.github/workflows/ci.yml` has separate backend/frontend jobs, an actionlint job, and a stable `CI success` aggregate. Backend runs install/format/lint/typecheck/test/build; frontend runs install/format/lint/test/build.
+- `.github/workflows/security.yml` runs CodeQL, Gitleaks, PR dependency review, and `npm audit --audit-level=high`; `.github/dependabot.yml` covers npm and Actions.
+- **Remaining:** Add frontend component tests and browser/WebRTC E2E jobs when those suites exist; branch protection and Dependabot security updates are manual repository settings.
 
 ### 9.3 Documentation — Status 1
 
@@ -541,7 +542,7 @@
 
 ### 9.5 Environment/Secret Hygiene — Status 2
 
-- `.env` is gitignored and not tracked. `.env.example` includes `PORT`, `NODE_ENV`, SMTP, Cloudinary, calling, and upload-limit names but omits `CLIENT_URL_2..9`. Committed user media under `Backend/public/uploads/` is a privacy/repo-size issue.
+- `.env` is gitignored and not tracked. `.env.example` includes `PORT`, `NODE_ENV`, SMTP, Cloudinary, calling, and upload-limit names but omits `CLIENT_URL_2..9`. Committed user media under `Backend/public/uploads/` is a privacy/repo-size issue. GitHub secret scanning and push protection are enabled; `.github/workflows/security.yml` adds Gitleaks for history/entropy checks.
 - **Improvement:** Complete the example, purge uploaded media from tracking/history (with approval), add a pre-commit secret scan.
 
 ### 9.6 Observability — Status 6
@@ -564,7 +565,6 @@
 - `frontend/src/socket.jsx` (unused, broken).
 - Duplicate `PostSkeleton`.
 - `getAllFriend()` service calling a nonexistent endpoint.
-- `nodemailer` in frontend dependencies (unused).
 - `@tanstack/react-query`, `next-themes` mostly unused.
 - Backend `http` and `path` npm shims (Node built-ins), unused `nodemon`.
 - Duplicate search endpoints and duplicated profile/highlight mounts.

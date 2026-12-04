@@ -6,7 +6,7 @@ type RequestWithTempPaths = Request & { tempUploadPaths?: string[] };
 
 export const notFoundHandler = (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction,
 ) => {
   next(

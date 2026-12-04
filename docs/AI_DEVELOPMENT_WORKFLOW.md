@@ -52,7 +52,7 @@ Do not proceed until you can explain how the relevant feature currently works.
 - Trace the full path: UI → service → route → controller → service → repository → model.
 - Identify existing validation, authorization, error handling, and response shape.
 - Check for duplicate/dead implementations (see `docs/CODEBASE_GUIDE.md` §7).
-- Check tests (currently none) and verification commands.
+- Check tests (`Backend/tests`, `frontend/tests`) and verification commands.
 - Search for all consumers of anything you plan to change.
 
 **Evidence standard:** cite file paths and line-level behavior in your plan. Do not say “the app probably…” when you can read it.

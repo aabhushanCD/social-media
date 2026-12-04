@@ -50,6 +50,7 @@
 | TD-BE-09 | Low | Comment create/delete are not transactional | Separate comment insert/push and delete/pull | Inconsistent references on failure | Use transactions or derive counts | S | P1-01 |
 | TD-BE-10 | Low | Cloudinary delete errors are swallowed | `util/cloudinary.ts` catches and logs | Silent orphaned assets | Return/report failures; retry queue | S | P0-03 |
 | TD-BE-11 | Low | Unused/duplicate modules and types | `friend.validation.ts`, unused JWT/media types, `blockedFriend`, `replies` | Noise and false expectations | Remove or implement | S | P1-01 |
+| TD-BE-12 | Medium | TypeScript `noImplicitAny` is disabled | `Backend/tsconfig.json` sets `noImplicitAny: false`; enabling it reports 535 errors | Implicit `any` hides type errors while `strict` is nominally on | Type the 535 sites incrementally, then remove the override; do not weaken other strict options | L | P1-15 |
 
 ## 4. Frontend Debt
 
@@ -77,15 +78,15 @@
 
 | ID | Sev | Debt | Evidence | Impact | Resolution | Effort | Roadmap |
 |---|---|---|---|---|---|---|---|
-| TD-OPS-01 | High | Automated test coverage is partial | 69 backend unit tests (auth email, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, preference enforcement) and 21 frontend helper tests exist; no component/browser/WebRTC tests | Signaling/media regressions remain unverified | Add socket integration + Playwright fake-media suites | L | C-13 |
-| TD-OPS-02 | High | **Resolved:** CI could not pass | `.github/workflows/cicd.yml` now has per-app jobs and runs backend tests | Merge protection now available | Keep CI green; add secret scanning later | S | P0-01 (done) |
+| TD-OPS-01 | High | Automated test coverage is partial | 79 backend unit tests (auth email, calls, messaging, notifications, post privacy/likes, profiles, highlights, settings, uploads) and 21 frontend helper tests exist; no HTTP/socket integration, component, browser, or WebRTC tests | Signaling/media and API regressions remain unverified | Add socket/API integration + Playwright fake-media suites | L | P1-15 |
+| TD-OPS-02 | High | **Resolved:** CI and security baseline | `.github/workflows/ci.yml` runs both apps plus actionlint; `.github/workflows/security.yml` runs CodeQL, Gitleaks, dependency review, and high-severity audits; Dependabot is configured | Consistent checks and security scanning are available | Keep CI green; enable manual branch protection and Dependabot security updates | S | P0-01 (done) |
 | TD-OPS-03 | High | README materially inaccurate | README features vs `docs/FEATURES.md` | Misleads users/contributors/AI agents | Rewrite README to as-built + link docs | S | P0-01 |
 | TD-OPS-04 | Medium | **Resolved:** TypeScript migration | Old JS files removed; TS sources committed; typecheck/build pass | Risk of accidental revert eliminated | Keep CI typechecking on every PR | S | P0-01 (done) |
-| TD-OPS-05 | Medium | No deployment config in repo | No Docker/Render/Vercel backend config | Undocumented, unreproducible deploys | Document deploy steps; add config if appropriate | S | P0-01 |
+| TD-OPS-05 | Medium | No deployment config in repo | No Docker/Render/Vercel backend config; deployment uses host-side Git integrations | Deploys are not reproducible from the repository | Deployment steps and required secrets are documented in `docs/CI-CD.md` and the README; add IaC only if the deployment grows | S | P0-01 |
 | TD-OPS-06 | Medium | No health endpoint/metrics | `index.ts` only listens | No uptime checks or diagnostics | Add `/health` + structured logs | S | P1-13 |
 | TD-OPS-07 | Medium | No background job processing | Email/media/notifications inline | Latency and lost work on failure | Add queue when volume requires | L | P3-05 |
 | TD-OPS-08 | Low | Incomplete env example | `.env.example` now includes SMTP settings but still omits `PORT`, `NODE_ENV`, `CLIENT_URL_2..9` | Setup friction | Complete and document | S | P0-01 |
-| TD-OPS-09 | Low | Unused dependencies | frontend `nodemailer`, `@tanstack/react-query`, `next-themes` (partial); backend `http`, `path`, `nodemon` | Install size/attack surface | Remove after confirming | S | P1-11 |
+| TD-OPS-09 | Low | Unused dependencies | frontend `@tanstack/react-query`, `next-themes` (partial); backend `http`, `path`, `nodemon` | Install size/attack surface | Remove after confirming | S | P1-11 |
 
 ## 6. Confirmed vs Potential
 

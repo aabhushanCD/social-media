@@ -13,13 +13,12 @@ Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, fri
 ## 2. Current Repository State (verify before assuming)
 
 - The Backend TypeScript migration is committed. Keep the module architecture and `.js` import suffixes.
-- `Backend/npm run typecheck` passes.
-- `Backend/npm run format:check`, `npm run lint`, and `npm test` pass.
-- `frontend/npm run format:check` and `npm run lint` pass with warnings only (0 errors).
-- Backend unit tests exist for auth email flows, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, and preference enforcement (`cd Backend && npm test`, 69 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`cd frontend && npm test`, 21 passing); there are no component or browser/WebRTC tests yet.
-- CI runs backend format/lint/typecheck/build/test and frontend format/lint/build/test.
+- `Backend/npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, and `npm test` pass.
+- `frontend/npm run format:check`, `npm run lint`, `npm run build`, and `npm test` pass; ESLint currently reports 0 errors and 8 warnings.
+- Backend unit tests cover auth email, calls, messaging, notifications, post privacy, post likes, profiles, highlights, settings, uploads, and preference enforcement (`cd Backend && npm test`, 79 passing). Frontend unit tests cover call audio-output, message-timeline, and post-privacy helpers (`cd frontend && npm test`, 21 passing); there are no component or browser/WebRTC tests yet.
+- CI (`.github/workflows/ci.yml`) runs format/lint/typecheck/test/build for both apps plus actionlint. Security (`.github/workflows/security.yml`) runs CodeQL, Gitleaks, dependency review on PRs, and `npm audit --audit-level=high`.
 - `Backend/public/uploads/` contains committed user media. Do not add to it or commit uploads.
-- The `docs/` knowledge base exists and is the source of truth for behavior.
+- The `docs/` knowledge base exists and is the source of truth for behavior. `docs/CI-CD.md` is the source of truth for the pipeline.
 
 ## 3. Read These First
 
@@ -34,6 +33,7 @@ Core domains: auth/accounts, profiles/highlights, posts/feed/comments/likes, fri
 | Standards | `docs/DEVELOPMENT_GUIDELINES.md` |
 | Known debt | `docs/TECHNICAL_DEBT.md` |
 | Prioritized work | `docs/ROADMAP.md` |
+| CI/CD and required checks | `docs/CI-CD.md` |
 | Workflow/prompts | `docs/AI_DEVELOPMENT_WORKFLOW.md` |
 
 Do not rely on `README.md` for feature truth.
@@ -72,7 +72,7 @@ npm run format:check  # Prettier
 npm run lint          # oxlint
 npm run typecheck     # must pass
 npm run build
-npm test
+npm test              # Node test runner, 79 tests
 npm start
 
 # Frontend (from frontend/)
@@ -81,10 +81,11 @@ npm run dev
 npm run format:check  # Prettier
 npm run lint          # ESLint
 npm run build
-npm test              # Node test runner
+npm test              # Node test runner, 21 tests
+npm audit --audit-level=high
 ```
 
-Backend `npm test` runs the call/message/settings unit tests. Frontend `npm test` runs the call audio-output and message-timeline helper tests. Keep the script and CI step in sync when adding tests.
+Backend `npm test` runs the unit suite (auth email, calls, messaging, notifications, posts, profiles, settings, uploads). Frontend `npm test` runs the helper tests. Keep the scripts and CI steps in sync when adding tests. Use `npm ci` for a clean install; Node 22+ is required.
 
 ## 6. Hard Rules
 
@@ -126,6 +127,8 @@ Backend `npm test` runs the call/message/settings unit tests. Frontend `npm test
 - Do not add wildcard CORS with credentials.
 - Escape user input used in regex/queries/HTML.
 - Add rate limiting/headers only via the approved roadmap tasks, not ad hoc.
+- Pin third-party GitHub Actions to full commit SHAs, keep workflow permissions least-privilege, and never use `pull_request_target` or expose secrets to fork PRs.
+- Do not disable, skip, or `continue-on-error` a required CI/security check to make a PR pass.
 
 ### Database
 
@@ -156,14 +159,14 @@ Backend `npm test` runs the call/message/settings unit tests. Frontend `npm test
 | Messaging | `Backend/src/modules/messages/*`, `Backend/socketIo.ts`, `frontend/src/features/message/*` |
 | Profiles/highlights | `Backend/src/modules/users/*`, `frontend/src/features/profile/*` |
 | Calls | `Backend/src/modules/calls/*`, `Backend/socketIo.ts`, `frontend/src/features/call/*`, `ChatBox.jsx`, `docs/calling/*` |
-| Build/deploy | `Backend/package.json`, `Backend/tsconfig.json`, `frontend/package.json`, `frontend/vercel.json`, `.github/workflows/cicd.yml` |
+| Build/deploy | `Backend/package.json`, `Backend/tsconfig.json`, `frontend/package.json`, `frontend/vercel.json`, `.github/workflows/ci.yml`, `.github/workflows/security.yml`, `docs/CI-CD.md` |
 
 ## 8. Known Broken or Misleading Areas
 
 Do not assume these work:
 
 - **Auth email:** code uses configurable SMTP and hashed single-use tokens (verification/reset/email change), but production credentials/domain verification are not configured. Without `SMTP_HOST`, non-production logs links instead of sending. Existing users need `npm run backfill:auth-email` before any verified-only policy.
-- **Uploads:** no MIME/size validation; temp/orphan cleanup gaps.
+- **Uploads:** MIME/size validation and temp-file cleanup are implemented; legacy media/orphan cleanup and live Cloudinary verification remain.
 - **Post edit UI:** Owner-only `EditPostDialog` updates text and visibility; clearing text on a media post is not supported.
 - **Calling:** core one-to-one flow is implemented; inline call history is shown in chat, but a dedicated history page, TURN, real-device/browser tests, and multi-instance registry remain. See `docs/calling/`.
 - **Messaging:** text/media plus call history and soft deletion work; no pagination, read receipts, unread counts, or media-asset deletion after delete-for-everyone.
@@ -190,15 +193,14 @@ Do not assume these work:
 Before declaring done:
 
 - [ ] Only intended files changed.
-- [ ] `cd Backend && npm run typecheck` passes.
-- [ ] `cd Backend && npm run build` passes.
-- [ ] `cd frontend && npm run lint` passes (or the pre-existing error is unchanged and noted).
-- [ ] `cd frontend && npm run build` passes.
-- [ ] `cd frontend && npm test` passes when touching call media/output logic.
-- [ ] Relevant tests added and run (or documented exception); run `cd Backend && npm test` when touching calls.
+- [ ] `cd Backend && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` passes.
+- [ ] `cd frontend && npm run format:check && npm run lint && npm test && npm run build` passes (or the pre-existing warnings are unchanged and noted).
+- [ ] `npm audit --audit-level=high` passes in both apps when dependencies changed.
+- [ ] Relevant tests added and run (or documented exception); run `cd Backend && npm test` when touching calls or backend logic.
 - [ ] Authorization verified with a second user for access-controlled changes.
 - [ ] Error/empty/loading paths checked.
 - [ ] API/DB docs updated.
+- [ ] Workflow changes validated with actionlint and documented in `docs/CI-CD.md`.
 - [ ] No secrets, uploads, `dist`, or `node_modules` staged.
 - [ ] No unrelated formatting/dead code.
 - [ ] Rollback is possible.
