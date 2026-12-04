@@ -4,6 +4,11 @@ import {
   ValidationError,
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
+import {
+  assertUploadedFiles,
+  resolveMediaType,
+  type MediaType,
+} from "../../shared/media/upload-policy.js";
 import type { CommentServiceInput } from "./post.types.js";
 
 export const createCommentService = ({
@@ -29,34 +34,68 @@ export const createCommentService = ({
       const post = await assertVisiblePost(postId, userId);
 
       let imageUrl = null;
+      let imagePublicId = null;
+      let imageType: MediaType | null = null;
 
-      if (file) {
-        const uploaded = await mediaService.upload(file.path);
-        imageUrl = uploaded?.secure_url ?? null;
-      }
+      try {
+        if (file) {
+          assertUploadedFiles({
+            files: [file],
+            allowedTypes: ["image"],
+            maxFiles: 1,
+          });
 
-      const comment = await commentRepository.create({
-        creatorId: userId,
-        postId,
-        text,
-        imageUrl,
-      });
+          const type = resolveMediaType(file.mimetype, file.originalname);
 
-      await postRepository.addComment(postId, comment._id);
+          if (!file.path || !type) {
+            throw new ValidationError("Uploaded file is missing or invalid");
+          }
 
-      const savedComment = await commentRepository.findPopulatedById(
-        comment._id,
-      );
+          const uploaded = await mediaService.upload(file.path, type);
+          imageUrl = uploaded?.secure_url ?? null;
+          imagePublicId = uploaded?.public_id ?? null;
+          imageType = type;
+        }
 
-      if (String(post.creatorId) !== String(userId)) {
-        eventBus.emit("comment.created", {
-          actorId: userId,
-          post,
-          commentId: comment._id,
+        const comment = await commentRepository.create({
+          creatorId: userId,
+          postId,
+          text,
+          imageUrl,
+          imagePublicId,
+          imageType,
         });
-      }
 
-      return savedComment ?? comment;
+        await postRepository.addComment(postId, comment._id);
+
+        const savedComment = await commentRepository.findPopulatedById(
+          comment._id,
+        );
+
+        if (String(post.creatorId) !== String(userId)) {
+          eventBus.emit("comment.created", {
+            actorId: userId,
+            post,
+            commentId: comment._id,
+          });
+        }
+
+        return savedComment ?? comment;
+      } catch (error) {
+        if (imagePublicId) {
+          await mediaService.delete?.({
+            publicId: imagePublicId,
+            type: imageType ?? "image",
+            url: imageUrl,
+          });
+        }
+
+        if (file) {
+          await mediaService.cleanupFiles?.([file]);
+        }
+
+        throw error;
+      }
     },
 
     async list(postId, userId) {
@@ -83,6 +122,14 @@ export const createCommentService = ({
 
       if (!isCommentOwner && !isPostOwner) {
         throw new ForbiddenError("Unauthorized");
+      }
+
+      if (comment.imagePublicId) {
+        await mediaService.delete?.({
+          publicId: comment.imagePublicId,
+          type: comment.imageType ?? "image",
+          url: comment.imageUrl,
+        });
       }
 
       await commentRepository.deleteById(commentId);

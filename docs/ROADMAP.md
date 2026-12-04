@@ -78,6 +78,7 @@ flowchart TD
 
 - **Priority:** P0
 - **Complexity:** M
+- **Status:** Done (code + unit/route tests; live Cloudinary cleanup checks remain manual).
 - **Description:** Add MIME/size allowlists and file-count limits to multer, validate extensions against MIME, clean up temp files on every failure path, normalize media types (`image`/`video`/`audio` or explicitly reject others), delete replaced profile avatars, and store enough metadata to delete message/comment media.
 - **Reason:** Uploads currently accept anything, infer type from the extension, leak temp files, and can fail after a successful Cloudinary upload, leaving orphans. Invalid types can reach the Post enum.
 - **Expected outcome:** Only supported image/video (and explicitly supported audio) files within size limits are accepted. Failed uploads leave no local or remote orphans. Post/comment/profile/message media is consistent and deletable.

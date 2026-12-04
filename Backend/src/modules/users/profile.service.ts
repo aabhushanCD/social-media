@@ -3,6 +3,11 @@ import {
   ValidationError,
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
+import type { MediaUploadResult } from "../../shared/types/media.js";
+import {
+  assertUploadedFiles,
+  resolveMediaType,
+} from "../../shared/media/upload-policy.js";
 import { isPostVisibleToViewer } from "../posts/post.policy.js";
 import { mapAuthUser, mapHighlights, mapProfileUser } from "./user.mapper.js";
 import type { ProfileUpdateInput } from "./user.types.js";
@@ -129,16 +134,19 @@ export const createProfileService = ({
     }
 
     const updates: Record<string, unknown> = {};
+    let uploadedAvatar: MediaUploadResult | undefined;
+    let previousAvatar: { imageUrl?: string; imagePublicId?: string } | null =
+      null;
 
-    if (file) {
-      const uploaded = await mediaService.upload(file.path);
-
-      if (!uploaded?.secure_url) {
-        throw new ValidationError("Image upload failed");
+    const removeUploadedAvatar = async () => {
+      if (uploadedAvatar?.public_id) {
+        await mediaService.delete?.({
+          publicId: uploadedAvatar.public_id,
+          type: "image",
+          url: uploadedAvatar.secure_url,
+        });
       }
-
-      updates.imageUrl = uploaded.secure_url;
-    }
+    };
 
     if (name !== undefined) {
       updates.name = validateName(name);
@@ -156,10 +164,58 @@ export const createProfileService = ({
       updates.phoneNumber = normalizePhoneNumber(phoneNumber);
     }
 
-    const user = await userRepository.updateProfile(userId, updates);
+    if (file) {
+      try {
+        assertUploadedFiles({
+          files: [file],
+          allowedTypes: ["image"],
+          maxFiles: 1,
+        });
+
+        const type = resolveMediaType(file.mimetype, file.originalname);
+
+        if (!file.path || !type) {
+          throw new ValidationError("Uploaded file is missing or invalid");
+        }
+
+        uploadedAvatar = await mediaService.upload(file.path, type);
+
+        if (!uploadedAvatar?.secure_url) {
+          throw new ValidationError("Image upload failed");
+        }
+      } catch (error) {
+        await mediaService.cleanupFiles?.([file]);
+        throw error;
+      }
+
+      updates.imageUrl = uploadedAvatar.secure_url;
+      updates.imagePublicId = uploadedAvatar.public_id ?? null;
+      previousAvatar = (await userRepository.findAvatarById?.(userId)) ?? null;
+    }
+
+    let user;
+
+    try {
+      user = await userRepository.updateProfile(userId, updates);
+    } catch (error) {
+      await removeUploadedAvatar();
+      throw error;
+    }
 
     if (!user) {
+      await removeUploadedAvatar();
       throw new NotFoundError("User not found");
+    }
+
+    if (
+      previousAvatar?.imagePublicId &&
+      previousAvatar.imagePublicId !== uploadedAvatar?.public_id
+    ) {
+      await mediaService.delete?.({
+        publicId: previousAvatar.imagePublicId,
+        type: "image",
+        url: previousAvatar.imageUrl,
+      });
     }
 
     return mapAuthUser(user);

@@ -154,6 +154,7 @@ Backend (`Backend/.env`, example in `.env.example`):
 - `MONGO_URI`
 - `JWT_SECRET`
 - `API_KEY`, `API_SECRET_KEY`, `CLOUD_NAME` — Cloudinary credentials.
+- `UPLOAD_MAX_IMAGE_MB`, `UPLOAD_MAX_VIDEO_MB`, `UPLOAD_MAX_POST_FILES` — upload limits (defaults: 10 MB, 50 MB, 10 files).
 
 Auth mail uses configurable SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). In development without `SMTP_HOST`, the mailer uses a JSON transport and logs the link; production throws if `SMTP_HOST` is missing.
 

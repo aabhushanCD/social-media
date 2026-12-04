@@ -19,6 +19,13 @@ const MessengerSchema = new mongoose.Schema(
     media: {
       type: String,
     },
+    mediaPublicId: {
+      type: String,
+    },
+    mediaType: {
+      type: String,
+      enum: ["image", "video", "audio"],
+    },
     deletedFor: [
       {
         type: mongoose.Schema.Types.ObjectId,

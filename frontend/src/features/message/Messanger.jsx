@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -12,24 +12,31 @@ const Messanger = () => {
     user: {},
   });
   const [allUsers, setAllUsers] = useState([]);
+  const [isLoadingFriends, setIsLoadingFriends] = useState(true);
+  const [friendsError, setFriendsError] = useState("");
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
+    setIsLoadingFriends(true);
+    setFriendsError("");
+
     try {
       const res = await getAllFriends();
-      setAllUsers(res.data.friend);
+      setAllUsers(res.data.friend ?? []);
     } catch (error) {
-      console.error(
-        error?.response?.data?.message || "Problem fetching all friends",
-      );
-      toast.error(
-        error?.response?.data?.message || "Problem fetching all friends",
-      );
+      const message =
+        error?.response?.data?.message || "Problem fetching all friends";
+
+      console.error(message);
+      setFriendsError(message);
+      toast.error(message);
+    } finally {
+      setIsLoadingFriends(false);
     }
-  };
+  }, []);
   document.body.style.overflow = "auto";
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    void fetchUsers();
+  }, [fetchUsers]);
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-slate-100">
       <aside
@@ -43,6 +50,9 @@ const Messanger = () => {
             isMiniMessagner.open ? isMiniMessagner.user?._id : null
           }
           setMiniChat={setMiniMessagner}
+          isLoading={isLoadingFriends}
+          error={friendsError}
+          onRetry={fetchUsers}
         />
       </aside>
 

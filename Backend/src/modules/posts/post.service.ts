@@ -5,6 +5,14 @@ import {
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
 import type { PaginationQuery } from "../../shared/types/common.js";
+import type { MediaUploadResult } from "../../shared/types/media.js";
+import {
+  assertUploadedFiles,
+  getUploadLimits,
+  resolveMediaType,
+  type MediaType,
+  type UploadedFile,
+} from "../../shared/media/upload-policy.js";
 import {
   buildPostVisibilityFilter,
   isPostVisibility,
@@ -61,13 +69,14 @@ export const createPostService = ({
     return post;
   };
 
-  const mapUploadedMedia = (uploads) =>
-    uploads.map((result) => ({
-      type: result.resource_type,
+  const mapUploadedMedia = (
+    uploads: Array<{ result: MediaUploadResult; type: MediaType }>,
+  ) =>
+    uploads.map(({ result, type }) => ({
+      type,
       url: result.secure_url,
       publicId: result.public_id,
-      thumbnail:
-        result.resource_type === "video" ? `${result.secure_url}.jpg` : null,
+      thumbnail: type === "video" ? `${result.secure_url}.jpg` : null,
     }));
 
   return {
@@ -81,23 +90,53 @@ export const createPostService = ({
         throw new ValidationError("Cannot create an empty post");
       }
 
-      const safeVisibility = resolveCreateVisibility(visibility);
+      const uploadedFiles: UploadedFile[] = files ?? [];
+      const uploads: Array<{ result: MediaUploadResult; type: MediaType }> = [];
 
-      const uploads =
-        files.length > 0
-          ? await Promise.all(
-              files.map((file) => mediaService.upload(file.path)),
-            )
-          : [];
+      try {
+        const safeVisibility = resolveCreateVisibility(visibility);
 
-      const post = await postRepository.create({
-        creatorId: userId,
-        content,
-        visibility: safeVisibility,
-        media: mapUploadedMedia(uploads),
-      });
+        if (uploadedFiles.length > 0) {
+          assertUploadedFiles({
+            files: uploadedFiles,
+            allowedTypes: ["image", "video"],
+            maxFiles: getUploadLimits().postFiles,
+          });
 
-      return post;
+          for (const file of uploadedFiles) {
+            const type = resolveMediaType(file.mimetype, file.originalname);
+
+            if (!file.path || !type) {
+              throw new ValidationError("Uploaded file is missing or invalid");
+            }
+
+            uploads.push({
+              result: await mediaService.upload(file.path, type),
+              type,
+            });
+          }
+        }
+
+        return await postRepository.create({
+          creatorId: userId,
+          content,
+          visibility: safeVisibility,
+          media: mapUploadedMedia(uploads),
+        });
+      } catch (error) {
+        if (uploads.length > 0) {
+          await mediaService.deleteMany?.(
+            uploads.map(({ result, type }) => ({
+              type,
+              url: result.secure_url,
+              publicId: result.public_id,
+            })),
+          );
+        }
+
+        await mediaService.cleanupFiles?.(uploadedFiles);
+        throw error;
+      }
     },
 
     async getFeed({

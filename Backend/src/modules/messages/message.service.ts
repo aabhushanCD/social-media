@@ -4,6 +4,11 @@ import {
   ValidationError,
 } from "../../shared/errors/app-error.js";
 import { assertObjectId } from "../../shared/validation/object-id.js";
+import {
+  assertUploadedFiles,
+  resolveMediaType,
+  type MediaType,
+} from "../../shared/media/upload-policy.js";
 import type { DeleteMessageInput, SendMessageInput } from "./message.types.js";
 
 const DELETE_SCOPES = ["me", "everyone"];
@@ -41,22 +46,56 @@ export const createMessageService = ({
     }
 
     let media = null;
+    let mediaPublicId = null;
+    let mediaType: MediaType | null = null;
 
-    if (file) {
-      const uploaded = await mediaService.upload(file.path);
-      media = uploaded?.secure_url ?? null;
+    try {
+      if (file) {
+        assertUploadedFiles({
+          files: [file],
+          allowedTypes: ["image", "video"],
+          maxFiles: 1,
+        });
+
+        const type = resolveMediaType(file.mimetype, file.originalname);
+
+        if (!file.path || !type) {
+          throw new ValidationError("Uploaded file is missing or invalid");
+        }
+
+        const uploaded = await mediaService.upload(file.path, type);
+        media = uploaded?.secure_url ?? null;
+        mediaPublicId = uploaded?.public_id ?? null;
+        mediaType = type;
+      }
+
+      const newMessage = await messageRepository.create({
+        senderId: userId,
+        receiverId,
+        text,
+        media,
+        mediaPublicId,
+        mediaType,
+      });
+
+      realtime.emitNewMessage(newMessage);
+
+      return newMessage;
+    } catch (error) {
+      if (mediaPublicId) {
+        await mediaService.delete?.({
+          publicId: mediaPublicId,
+          type: mediaType ?? "image",
+          url: media,
+        });
+      }
+
+      if (file) {
+        await mediaService.cleanupFiles?.([file]);
+      }
+
+      throw error;
     }
-
-    const newMessage = await messageRepository.create({
-      senderId: userId,
-      receiverId,
-      text,
-      media,
-    });
-
-    realtime.emitNewMessage(newMessage);
-
-    return newMessage;
   },
 
   async getConversation({ userId, receiverId }) {
@@ -110,6 +149,14 @@ export const createMessageService = ({
       await messageRepository.deleteForUser(messageId, userId);
     } else {
       await messageRepository.deleteForEveryone(messageId, userId);
+
+      if (message.mediaPublicId) {
+        await mediaService.delete?.({
+          publicId: message.mediaPublicId,
+          type: message.mediaType ?? "image",
+          url: message.media,
+        });
+      }
     }
 
     realtime.emitMessageDeleted({

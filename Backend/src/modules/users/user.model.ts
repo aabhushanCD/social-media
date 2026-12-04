@@ -63,6 +63,9 @@ const userSchema = new mongoose.Schema(
     imageUrl: {
       type: String,
     },
+    imagePublicId: {
+      type: String,
+    },
     address: {
       type: String,
     },

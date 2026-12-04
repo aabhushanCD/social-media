@@ -128,9 +128,9 @@
 - **Implementation:** `EditProfile.jsx` builds multipart form; `profile.service.ts` validates fields, uploads avatar, updates name/bio/phone/address, returns mapped auth user; context is updated.
 - **API:** `PUT /api/auth/updateProfile` (also `/api/profile/updateProfile`) (auth, multipart field `profile`).
 - **Database:** `User`.
-- **Limitations:** Name cannot be cleared; old avatar remains in Cloudinary; email is managed separately in Settings → Account through a verified email-change flow (not this form); error handling in the old edit modal uses `error.message` instead of the server message.
+- **Limitations:** Name cannot be cleared; legacy avatars without `imagePublicId` cannot be cleaned up; email is managed separately in Settings → Account through a verified email-change flow (not this form); error handling in the old edit modal uses `error.message` instead of the server message.
 - **Missing:** Avatar removal, cache invalidation.
-- **Improvements:** Delete replaced avatar and return a fully normalized user DTO.
+- **Improvements:** Return a fully normalized user DTO.
 
 ### 2.4 Highlights - Status 1
 
@@ -164,12 +164,12 @@
 ### 3.1 Create Post — Status 1
 
 - **Description:** Publish text and up to 10 media files with a visibility level.
-- **Implementation:** `CreatePostCart.jsx` sends multipart with `visibility`; `PostPrivacySelect.jsx` provides Public/Friends/Only me; `post.service.ts` validates visibility and non-empty content, uploads via `Promise.all` to Cloudinary, maps media, creates Post.
+- **Implementation:** `CreatePostCart.jsx` sends multipart with `visibility`; `PostPrivacySelect.jsx` provides Public/Friends/Only me; `post.service.ts` validates visibility, content, MIME/extension/size/count, uploads sequentially to Cloudinary, maps normalized media types, and rolls back uploaded assets on failure.
 - **API:** `POST /api/post/createPost` (auth, multipart `content`, `visibility?`, `media[]`).
 - **Database:** `Post`.
-- **Limitations:** No content max length; no upload validation; `mapUploadedMedia` trusts Cloudinary `resource_type` (`raw`/`image`/`video`) but the model enum is `image|video|audio`, so non-image/video files fail after upload; audio is never uploaded as audio; returned post is unpopulated, breaking author rendering in the feed until refresh.
+- **Limitations:** No content max length; audio is explicitly rejected; returned post is unpopulated, breaking author rendering in the feed until refresh.
 - **Missing:** Drafts, scheduling, hashtags, mentions, edit-before-publish.
-- **Improvements:** Add validation, normalize media types, populate creator in the response.
+- **Improvements:** Populate creator in the response.
 
 ### 3.2 Feed and Infinite Scroll — Status 1
 
@@ -197,7 +197,7 @@
 - **Implementation:** `CommentInput.jsx` posts multipart; `comment.service.ts` validates non-empty, checks post visibility before upload, uploads image, creates Comment, pushes id to `Post.comments`, returns populated comment; `Post.jsx` lazy-loads comments in a modal.
 - **API:** `POST /api/post/sendComment/:postId`, `GET /api/post/getAllComments/:postId` (auth).
 - **Database:** `Comment`, `Post.comments[]`.
-- **Limitations:** No pagination; newest-first list; no replies; comment images never deleted; duplicated references; modal overlay is not fixed/full-screen. Comments return 404 when the parent post is hidden.
+- **Limitations:** No pagination; newest-first list; no replies; legacy comment images without `imagePublicId` are not deleted; duplicated references; modal overlay is not fixed/full-screen. Comments return 404 when the parent post is hidden.
 - **Missing:** Replies, mentions, pagination, edit history, moderation.
 - **Improvements:** Paginate, add replies, delete media with comment, fix modal shell.
 
@@ -224,9 +224,9 @@
 - **Implementation:** `PostContainer` calls `deletePost`; backend checks existence + ownership, deletes media, deletes comments by ids, deletes the post, emits `post.deleted` so notifications are removed.
 - **API:** `DELETE /api/post/deletePost/:postId` (auth).
 - **Database:** `Post`, `Comment`, `Notification`, Cloudinary.
-- **Limitations:** No transaction across Mongo/Cloudinary; comment images not deleted; media failures swallowed; no soft delete/undo.
+- **Limitations:** No transaction across Mongo/Cloudinary; legacy comment images without `imagePublicId` are not deleted; media failures are swallowed per item when deleting post media; no soft delete/undo.
 - **Missing:** Undo, audit trail, cascade for highlights pointing at the post.
-- **Improvements:** Add cleanup for comment media and highlights; consider soft delete.
+- **Improvements:** Add cleanup for legacy comment media and highlights; consider soft delete.
 
 ### 3.8 Edit Post — Status 1
 
@@ -358,9 +358,9 @@
 - **Implementation:** `Messanger.jsx` lists friends; `ChatBox.jsx` loads messages plus peer call history, merges them into one timeline, and handles realtime updates; `ChatChats.jsx` adds message actions; `CallHistoryItem.jsx` renders call rows; `MessangerBox.jsx` shows latest-message previews; `ChatInputs.jsx` sends multipart. Backend validates receiver/content, uploads media, persists, emits realtime, and supports soft deletion.
 - **API:** `GET /api/message/conversations`, `GET /api/message/:receiverId`, `POST /api/message/sent/to/:receiverId`, `DELETE /api/message/:messageId?scope=me|everyone`, `GET /api/call/history/:peerId` (auth).
 - **Database:** `Messenger`, `Call`.
-- **Limitations:** Messaging is open unless the receiver sets `messagePrivacy` to friends-only; no pagination (full history); no unread/read state; no message editing; no typing; sender relies on socket echo; no retry/offline queue; `media` stores only a URL (not publicId/type), so Cloudinary assets remain after delete-for-everyone.
+- **Limitations:** Messaging is open unless the receiver sets `messagePrivacy` to friends-only; no pagination (full history); no unread/read state; no message editing; no typing; sender relies on socket echo; no retry/offline queue; legacy media without `mediaPublicId` remains after delete-for-everyone.
 - **Missing:** Conversation model, read receipts, unread counts, pagination, attachments beyond a single file.
-- **Improvements:** Add conversation/participant model, cursor pagination, local append + socket dedupe, and media-asset deletion.
+- **Improvements:** Add conversation/participant model, cursor pagination, local append + socket dedupe, and cleanup for legacy media.
 
 ### 5.2 Realtime Delivery — Status 2
 
@@ -541,7 +541,7 @@
 
 ### 9.5 Environment/Secret Hygiene — Status 2
 
-- `.env` is gitignored and not tracked. `.env.example` is incomplete (no `PORT`, `NODE_ENV`, `CLIENT_URL_2..9`). Committed user media under `Backend/public/uploads/` is a privacy/repo-size issue.
+- `.env` is gitignored and not tracked. `.env.example` includes `PORT`, `NODE_ENV`, SMTP, Cloudinary, calling, and upload-limit names but omits `CLIENT_URL_2..9`. Committed user media under `Backend/public/uploads/` is a privacy/repo-size issue.
 - **Improvement:** Complete the example, purge uploaded media from tracking/history (with approval), add a pre-commit secret scan.
 
 ### 9.6 Observability — Status 6
