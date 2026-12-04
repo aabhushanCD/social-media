@@ -2,9 +2,12 @@ import { Ellipsis, Search, Users } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/features/auth/authContext";
 import { useNotify } from "@/features/notification/NotificationStore";
 
+import MessangerListError from "./components/MessangerListError";
+import MessangerListSkeleton from "./components/MessangerListSkeleton";
 import { getConversations } from "./message.service";
 import { getMessagePreview } from "./message.timeline";
 
@@ -15,6 +18,9 @@ const MessangerBox = ({
   allUsers,
   selectedUserId,
   setShowMessanger,
+  isLoading = false,
+  error = "",
+  onRetry,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -139,13 +145,21 @@ const MessangerBox = ({
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
           Friends
         </p>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
-          {allUsers.length}
-        </span>
+        {isLoading && allUsers.length === 0 ? (
+          <Skeleton className="h-4 w-7 rounded-full bg-slate-200" />
+        ) : (
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+            {allUsers.length}
+          </span>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {allUsers.length === 0 ? (
+        {isLoading && allUsers.length === 0 ? (
+          <MessangerListSkeleton />
+        ) : error && allUsers.length === 0 ? (
+          <MessangerListError message={error} onRetry={onRetry} />
+        ) : allUsers.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-4 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
               <Users size={22} />

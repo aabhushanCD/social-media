@@ -1,5 +1,5 @@
 // components/navbar/NavMessenger.jsx
-import { memo, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,20 +11,36 @@ const NavMessenger = () => {
   const [showMessanger, setShowMessanger] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
   const [miniChat, setMiniChat] = useState({ open: false, user: {} });
+  const [isLoadingFriends, setIsLoadingFriends] = useState(false);
+  const [friendsError, setFriendsError] = useState("");
 
-  // Toggle messenger dropdown and fetch friends
-  const toggleMessenger = async () => {
-    setShowMessanger(!showMessanger);
+  const loadFriends = useCallback(async () => {
+    setIsLoadingFriends(true);
+    setFriendsError("");
 
-    if (!showMessanger) {
-      try {
-        const res = await getAllFriends();
-        if (res.status === 200) setAllUsers(res.data.friend);
-      } catch (error) {
-        toast.error(
-          error?.response?.data?.message || "Failed to fetch friends",
-        );
-      }
+    try {
+      const res = await getAllFriends();
+
+      if (res.status === 200) setAllUsers(res.data.friend ?? []);
+    } catch (error) {
+      const message =
+        error?.response?.data?.message || "Failed to fetch friends";
+
+      setFriendsError(message);
+      toast.error(message);
+    } finally {
+      setIsLoadingFriends(false);
+    }
+  }, []);
+
+  // Toggle messenger dropdown and refresh friends
+  const toggleMessenger = () => {
+    const nextOpen = !showMessanger;
+
+    setShowMessanger(nextOpen);
+
+    if (nextOpen) {
+      void loadFriends();
     }
   };
 
@@ -43,6 +59,9 @@ const NavMessenger = () => {
             selectedUserId={miniChat.user?._id}
             setMiniChat={setMiniChat}
             setShowMessanger={setShowMessanger}
+            isLoading={isLoadingFriends}
+            error={friendsError}
+            onRetry={loadFriends}
           />
         </div>
       )}
